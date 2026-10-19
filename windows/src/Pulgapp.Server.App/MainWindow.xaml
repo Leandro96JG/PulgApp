@@ -5,13 +5,14 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
         Title="Pulgapp Server"
-        Height="680" Width="840"
-        MinHeight="480" MinWidth="580"
+        Height="700" Width="900"
+        MinHeight="500" MinWidth="660"
         Background="{StaticResource BackgroundBrush}"
         Foreground="{StaticResource TextPrimaryBrush}"
         WindowStartupLocation="CenterScreen"
         Closing="Window_Closing"
-        StateChanged="Window_StateChanged">
+        StateChanged="Window_StateChanged"
+        PreviewKeyDown="Window_PreviewKeyDown">
 
     <Grid>
         <Grid.RowDefinitions>
@@ -127,10 +128,13 @@
                             </StackPanel>
 
                             <!-- QR CODE BOX -->
-                            <Border Grid.Column="2" Width="134" Height="134" Background="#13171F" CornerRadius="10" BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <Border Grid.Column="2" Width="134" Height="134" Background="#13171F" CornerRadius="10" BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1" HorizontalAlignment="Right" VerticalAlignment="Center" Cursor="Hand" MouseLeftButtonUp="QrCode_MouseLeftButtonUp" ToolTip="Clic para ampliar (Modo Sillón)">
                                 <Grid>
                                     <TextBlock x:Name="QrPlaceholderText" Text="Inicia el servidor para ver el QR" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" FontSize="10" Foreground="{StaticResource TextMutedBrush}" Margin="8" />
                                     <Image x:Name="QrCodeImage" Width="124" Height="124" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                                    <Border Background="#B3000000" CornerRadius="4" Padding="3,1" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="4">
+                                        <TextBlock Text="🔍 Ampliar" FontSize="9" Foreground="{StaticResource TextSecondaryBrush}" />
+                                    </Border>
                                 </Grid>
                             </Border>
                         </Grid>
@@ -154,19 +158,20 @@
                         <ItemsControl x:Name="SlotsItemsControl">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border Background="{Binding CardBackground}" BorderBrush="{Binding CardBorder}" BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,3">
+                                    <Border Background="{Binding CardBackground}" BorderBrush="{Binding CardBorder}" BorderThickness="1" CornerRadius="10" Padding="12,8" Margin="0,3">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="105" />
+                                                <ColumnDefinition Width="*" MinWidth="110" />
+                                                <ColumnDefinition Width="100" />
+                                                <ColumnDefinition Width="135" />
                                                 <ColumnDefinition Width="90" />
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="130" />
-                                                <ColumnDefinition Width="130" />
-                                                <ColumnDefinition Width="80" />
+                                                <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
 
                                             <!-- Player & Controller Badge -->
-                                            <Border Background="{Binding BadgeBackground}" CornerRadius="6" Padding="6,3" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding PlayerBadge}" FontWeight="Bold" FontSize="11" Foreground="{Binding BadgeForeground}" />
+                                            <Border Style="{Binding BadgeStyle}" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding PlayerBadge}" FontWeight="Bold" FontSize="11" Foreground="#FFFFFF" />
                                             </Border>
 
                                             <!-- Client Name and IP -->
@@ -180,14 +185,57 @@
                                                 <TextBlock Text="{Binding ConnectionStateDisplay}" FontSize="10" FontWeight="SemiBold" Foreground="{Binding StatusForeground}" />
                                             </Border>
 
+                                            <!-- LIVE INPUT MONITOR -->
+                                            <Grid Grid.Column="3" VerticalAlignment="Center" Margin="4,0">
+                                                <!-- Active Input Controls -->
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding InputMonitorVisibility}">
+                                                    <!-- LS Radar -->
+                                                    <Border Width="22" Height="22" Background="#0E121A" BorderBrush="#2D3748" BorderThickness="1" CornerRadius="11" Margin="0,0,4,0" ToolTip="Stick Izquierdo (LS)">
+                                                        <Canvas Width="20" Height="20" ClipToBounds="True">
+                                                            <Ellipse Width="2" Height="2" Canvas.Left="9" Canvas.Top="9" Fill="#4B5563" />
+                                                            <Ellipse Width="6" Height="6" Canvas.Left="{Binding LeftStickDotX}" Canvas.Top="{Binding LeftStickDotY}" Fill="{Binding StickDotBrush}" />
+                                                        </Canvas>
+                                                    </Border>
+
+                                                    <!-- RS Radar -->
+                                                    <Border Width="22" Height="22" Background="#0E121A" BorderBrush="#2D3748" BorderThickness="1" CornerRadius="11" Margin="0,0,5,0" ToolTip="Stick Derecho (RS)">
+                                                        <Canvas Width="20" Height="20" ClipToBounds="True">
+                                                            <Ellipse Width="2" Height="2" Canvas.Left="9" Canvas.Top="9" Fill="#4B5563" />
+                                                            <Ellipse Width="6" Height="6" Canvas.Left="{Binding RightStickDotX}" Canvas.Top="{Binding RightStickDotY}" Fill="{Binding StickDotBrush}" />
+                                                        </Canvas>
+                                                    </Border>
+
+                                                    <!-- Triggers -->
+                                                    <StackPanel Orientation="Vertical" VerticalAlignment="Center" Margin="0,0,5,0" ToolTip="Gatillos LT (arriba) / RT (abajo)">
+                                                        <Border Width="28" Height="5" Background="#0E121A" BorderBrush="#2D3748" BorderThickness="1" CornerRadius="2" Margin="0,0,0,2">
+                                                            <Border Width="{Binding LeftTriggerBarWidth}" Height="3" Background="{Binding TriggerBrush}" HorizontalAlignment="Left" CornerRadius="1" />
+                                                        </Border>
+                                                        <Border Width="28" Height="5" Background="#0E121A" BorderBrush="#2D3748" BorderThickness="1" CornerRadius="2">
+                                                            <Border Width="{Binding RightTriggerBarWidth}" Height="3" Background="{Binding TriggerBrush}" HorizontalAlignment="Left" CornerRadius="1" />
+                                                        </Border>
+                                                    </StackPanel>
+
+                                                    <!-- BTN Activity Pill -->
+                                                    <Border Width="28" Height="17" Background="{Binding ButtonBadgeBackground}" BorderBrush="{Binding ButtonBadgeBorder}" BorderThickness="1" CornerRadius="3" VerticalAlignment="Center" ToolTip="Botones presionados">
+                                                        <TextBlock Text="BTN" FontSize="9" FontWeight="Bold" Foreground="{Binding ButtonBadgeForeground}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                    </Border>
+                                                </StackPanel>
+
+                                                <!-- Inactive Placeholder -->
+                                                <TextBlock Text="—" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="{Binding NoInputVisibility}" />
+                                            </Grid>
+
                                             <!-- Latency / Packet Rate Metrics -->
-                                            <StackPanel Grid.Column="3" VerticalAlignment="Center">
+                                            <StackPanel Grid.Column="4" VerticalAlignment="Center" Margin="4,0">
                                                 <TextBlock Text="{Binding MetricsDisplay}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" FontFamily="Consolas" />
                                                 <TextBlock Text="{Binding XInputIndexDisplay}" FontSize="9" Foreground="{StaticResource TextMutedBrush}" />
                                             </StackPanel>
 
-                                            <!-- Kick Button -->
-                                            <Button Grid.Column="4" Style="{StaticResource DangerButton}" Content="Expulsar" Tag="{Binding SlotNumber}" Click="KickSlotButton_Click" IsEnabled="{Binding CanKick}" HorizontalAlignment="Right" />
+                                            <!-- Actions: Ping & Kick -->
+                                            <StackPanel Grid.Column="5" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                <Button Style="{StaticResource PingButton}" Content="Vibrar" Tag="{Binding SlotNumber}" Click="PingSlotButton_Click" IsEnabled="{Binding CanPing}" Margin="0,0,6,0" ToolTip="Enviar pulso de vibración (150ms) al mando" />
+                                                <Button Style="{StaticResource DangerButton}" Content="Expulsar" Tag="{Binding SlotNumber}" Click="KickSlotButton_Click" IsEnabled="{Binding CanKick}" />
+                                            </StackPanel>
                                         </Grid>
                                     </Border>
                                 </DataTemplate>
@@ -222,6 +270,43 @@
                 </StackPanel>
             </Grid>
         </Border>
+
+        <!-- COUCH MODE OVERLAY (FULL SCREEN / MODAL) -->
+        <Grid x:Name="CouchModeOverlay" Grid.RowSpan="3" Background="#E60A0D14" Visibility="Collapsed" Panel.ZIndex="1000" MouseDown="CouchModeOverlay_MouseDown">
+            <Border Width="440" MaxHeight="600" Background="#141822" BorderBrush="{StaticResource AccentBrush}" BorderThickness="1.5" CornerRadius="18" Padding="28" HorizontalAlignment="Center" VerticalAlignment="Center" MouseDown="CouchModeCard_MouseDown">
+                <StackPanel HorizontalAlignment="Center">
+                    <!-- Header with Title and Close Button -->
+                    <Grid Width="384" Margin="0,0,0,16">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="🛋️" FontSize="20" Margin="0,0,8,0" VerticalAlignment="Center" />
+                            <StackPanel>
+                                <TextBlock Text="MODO SILLÓN" FontSize="16" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" />
+                                <TextBlock Text="Escanea desde tu teléfono para unirte" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" />
+                            </StackPanel>
+                        </StackPanel>
+                        <Button Style="{StaticResource DangerButton}" Content="✕" Width="30" Height="30" Padding="0" HorizontalAlignment="Right" VerticalAlignment="Top" Click="CloseCouchMode_Click" ToolTip="Cerrar (Esc)" />
+                    </Grid>
+
+                    <!-- Big QR Image (320x320 px) -->
+                    <Border Width="330" Height="330" Background="#0C0F17" CornerRadius="12" BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1.5" Margin="0,0,0,16">
+                        <Image x:Name="CouchQrCodeImage" Width="310" Height="310" Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+
+                    <!-- Large PIN Display -->
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,6">
+                        <TextBlock Text="PIN: " FontSize="22" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                        <Border Background="#0C0F17" CornerRadius="8" Padding="14,4" BorderBrush="{StaticResource AccentBrush}" BorderThickness="1.5" Margin="6,0,0,0">
+                            <TextBlock x:Name="CouchPinText" Text="------" FontSize="36" FontWeight="Bold" FontFamily="Consolas" Foreground="{StaticResource AccentBrush}" />
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Large IP & Port Display -->
+                    <TextBlock x:Name="CouchIpText" Text="192.168.1.X : 26760" FontSize="14" FontWeight="SemiBold" FontFamily="Consolas" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Center" Margin="0,4,0,0" />
+
+                    <TextBlock Text="Presiona Esc o haz clic fuera para cerrar" FontSize="11" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Center" Margin="0,14,0,0" />
+                </StackPanel>
+            </Border>
+        </Grid>
 
     </Grid>
 </Window>

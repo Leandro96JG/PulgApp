@@ -10,7 +10,7 @@ Juega a **Pummel Party**, emuladores, juegos de Steam y party games de hasta **8
 [![Plataformas](https://img.shields.io/badge/Plataformas-Windows%20%7C%20Android-107C41?style=for-the-badge&logo=windows)](https://github.com/Leandro96JG/PulgApp)
 [![.NET 10 LTS](https://img.shields.io/badge/.NET%2010%20LTS-WPF%20x64-512BD4?style=for-the-badge&logo=dotnet)](https://dotnet.microsoft.com/)
 [![Flutter](https://img.shields.io/badge/Flutter-Android%20Client-02569B?style=for-the-badge&logo=flutter)](https://flutter.dev/)
-[![Tests](https://img.shields.io/badge/Tests-131%2F131%20PASS-brightgreen?style=for-the-badge&logo=checkmarx)](https://github.com/Leandro96JG/PulgApp)
+[![Tests](https://img.shields.io/badge/Tests-160%2F160%20PASS-brightgreen?style=for-the-badge&logo=checkmarx)](https://github.com/Leandro96JG/PulgApp)
 [![Licencia](https://img.shields.io/badge/Licencia-MIT-orange?style=for-the-badge)](LICENSE)
 
 </div>
@@ -46,7 +46,7 @@ flowchart LR
 3. **Instala la app en los teléfonos**: Pasa el archivo `Pulgapp-Android.apk` a los dispositivos e instálalo (asegúrate de que los teléfonos estén conectados a la misma red Wi-Fi que la PC).
 4. **Conéctate al instante**:
    - Abre la app y presiona **SCAN QR**.
-   - Apunta la cámara al código QR que aparece en la pantalla del servidor de Windows.
+   - Apunta la cámara al código QR que aparece en la pantalla del servidor de Windows (o haz clic en el QR en Windows para abrir el **Modo Sillón** a pantalla completa).
    - *(Alternativamente, puedes ingresar la dirección IP y el PIN de 6 dígitos manualmente o presionar **FIND SERVER**)*.
 5. **¡Listo!** Abre tu juego favorito en Windows y detectará el teléfono como un mando real conectado.
 
@@ -63,20 +63,22 @@ flowchart LR
   - **WebSocket / TCP (Puerto 26760)**: Autenticación con PIN, handshake, negociación de ranuras y estado de lobby.
   - **UDP (Puerto 26761)**: Snapshots idempotentes de estado completo de 60 bytes enviados a **120 Hz**.
 - **Descarte Inteligente**: Filtra paquetes desordenados o duplicados y neutraliza inmediatamente los controles ante pérdida de señal (máximo 250 ms) para **evitar botones atascados**.
+- **Rumble Bidireccional**: Envío de vibración háptica desde los juegos en Windows hacia los teléfonos Android con modulación de frecuencia baja/alta en tiempo real.
 
 ### 📱 Controles Táctiles Diseñados para Jugar sin Mirar
-- **Joysticks con Origen Flotante**: El centro del joystick se posiciona dinámicamente donde apoyas el pulgar.
-- **D-Pad de 8 Direcciones Deslizable**: Diseñado para cambios de dirección continuos y precisos.
-- **Gatillos Táctiles**: Modos analógico proporcional o digital instantáneo.
-- **Estilos Visuales Personalizables**: Elige entre la botonera clásica de **Xbox** (`A`, `B`, `X`, `Y`) o **PlayStation 4** (`✕`, `○`, `□`, `△`).
-- **Respuesta Háptica**: Vibración táctil nativa en cada pulsación para sentir los botones virtuales.
-- **Pad de Pruebas Offline**: Prueba y calibra la sensibilidad de tus controles antes de conectarte a una partida.
+- **Joysticks con Origen Flotante y Telemetría 2D**: El centro se posiciona dinámicamente con anillos concéntricos y brillo neón.
+- **D-Pad Iluminado de 8 Direcciones**: Cruceta dinámica que resalta cardinales y diagonales al deslizar.
+- **Gatillos con Indicador de Presión**: Fill bar analógica vertical y soporte digital instantáneo.
+- **Botones Táctiles 3D y Modo Inmersivo**: Acabado biselado con acento de color y `immersiveSticky` para evitar gestos de borde accidentales.
+- **Soporte Tablets y Safe Areas**: Ergonomía optimizada en iPads (4:3) y tablets Android (16:10), y blindaje contra notches y display cutouts asimétricos.
+- **Pad de Pruebas Offline**: Calibra y prueba la sensibilidad de tus controles sin necesidad de estar conectado.
 
 ### 🖥️ Experiencia de Escritorio en Windows
-- **Interfaz Oscura Gaming**: Panel interactivo con vista en tiempo real de los 8 slots, contador de jugadores conectados y código QR dinámico.
-- **Bandeja del Sistema (System Tray)**: Minimiza la aplicación a la barra de tareas para que no estorbe mientras juegas a pantalla completa.
-- **Instancia Única**: Evita abrir el servidor dos veces por error.
-- **Arranque Opcional**: Opción de inicio automático con Windows en segundo plano.
+- **Interfaz Oscura Gaming**: Panel interactivo con vista en tiempo real de los 8 slots, badges temáticos Xbox (#107C41) y PS4 (#0070D1).
+- **Monitor de Entrada en Vivo y Botón Ping**: Indicador de stick 2D, barras de gatillos y botón "Vibrar / Ping" por slot para identificar físicamente qué mando tiene cada jugador.
+- **Modo Sillón (Couch Mode)**: Haz clic en el código QR del servidor para desplegar una ventana grande con el QR y PIN visible a distancia desde el sofá.
+- **Bandeja del Sistema (System Tray)**: Minimiza la aplicación a la barra de tareas para jugar sin distracciones.
+- **Instancia Única y Arranque**: Evita múltiples procesos y ofrece inicio automático con Windows.
 
 ---
 

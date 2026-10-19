@@ -28,7 +28,7 @@ public sealed record LobbyStartResult(LobbyStartStatus Status, int? Slot = null,
     public bool Succeeded => Status == LobbyStartStatus.Success;
 }
 
-public sealed record LobbySlotStatus(int Slot, ControllerKind ControllerKind, LobbySlotState State, string? ClientId, uint? LastSequence);
+public sealed record LobbySlotStatus(int Slot, ControllerKind ControllerKind, LobbySlotState State, string? ClientId, uint? LastSequence, GamepadState? LastState = null);
 
 public sealed class SessionCoordinator : IDisposable
 {
@@ -151,16 +151,18 @@ public sealed class SessionCoordinator : IDisposable
                 return false;
             }
 
-            slot.Controller!.Apply(new GamepadState(
+            var state = new GamepadState(
                 (uint)snapshot.Buttons,
                 snapshot.LeftX,
                 snapshot.LeftY,
                 snapshot.RightX,
                 snapshot.RightY,
                 snapshot.LeftTrigger,
-                snapshot.RightTrigger));
+                snapshot.RightTrigger);
+            slot.Controller!.Apply(state);
             slot.LastSequence = snapshot.Sequence;
             slot.LastAcceptedInput = _timeProvider.GetUtcNow();
+            slot.LastState = state;
             slot.State = LobbySlotState.Active;
             return true;
         }
@@ -175,6 +177,7 @@ public sealed class SessionCoordinator : IDisposable
                          slot.State == LobbySlotState.Active && _timeProvider.GetUtcNow() - slot.LastAcceptedInput >= InputTimeout))
             {
                 slot.Controller!.Neutralize();
+                slot.LastState = GamepadState.Neutral;
                 slot.State = LobbySlotState.InputTimedOut;
                 changed = true;
             }
@@ -194,6 +197,7 @@ public sealed class SessionCoordinator : IDisposable
             }
 
             slot.Controller!.Neutralize();
+            slot.LastState = null;
             slot.State = LobbySlotState.Reserved;
             slot.LeaseExpiresAt = _timeProvider.GetUtcNow() + SlotLease;
             InvalidateSession(slot);
@@ -251,7 +255,7 @@ public sealed class SessionCoordinator : IDisposable
     {
         lock (_gate)
         {
-            return _slots.Select(slot => new LobbySlotStatus(slot.Number, slot.ControllerKind, slot.State, slot.ClientId, slot.LastSequence)).ToArray();
+            return _slots.Select(slot => new LobbySlotStatus(slot.Number, slot.ControllerKind, slot.State, slot.ClientId, slot.LastSequence, slot.LastState)).ToArray();
         }
     }
 
@@ -260,7 +264,7 @@ public sealed class SessionCoordinator : IDisposable
         lock (_gate)
         {
             var slot = _slots.SingleOrDefault(slot => slot.State != LobbySlotState.Free && slot.SessionId == sessionId);
-            status = slot is null ? null : new LobbySlotStatus(slot.Number, slot.ControllerKind, slot.State, slot.ClientId, slot.LastSequence);
+            status = slot is null ? null : new LobbySlotStatus(slot.Number, slot.ControllerKind, slot.State, slot.ClientId, slot.LastSequence, slot.LastState);
             return status is not null;
         }
     }
@@ -416,6 +420,7 @@ public sealed class SessionCoordinator : IDisposable
         slot.ResumeToken = null;
         slot.LastAcceptedInput = default;
         slot.LeaseExpiresAt = null;
+        slot.LastState = null;
         slot.State = LobbySlotState.Free;
         InvalidateSession(slot);
     }
@@ -447,5 +452,6 @@ public sealed class SessionCoordinator : IDisposable
         public uint? LastSequence { get; set; }
         public DateTimeOffset LastAcceptedInput { get; set; }
         public DateTimeOffset? LeaseExpiresAt { get; set; }
+        public GamepadState? LastState { get; set; }
     }
 }

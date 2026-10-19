@@ -29,11 +29,13 @@ If executable configuration conflicts with prose, stop and reconcile the documen
 
 ## Current Status
 
-- Current phase: `P5 - Product UX And Optional Feedback`
-- Next task: `P5-06` Verify safe areas and multitouch on small phones and tablets
-- Last completed task: `P5-05` Add QR connection, tray behavior, single-instance handling, and start-at-login
+- Current phase: `P5 - Product UX And Optional Feedback` (Complete) -> Proceeding to `P6 - Packaging And Release Hardening`
+- Next task: `P6-01` Publish the Windows host self-contained for `win-x64` as a folder, not single-file until native loading is proven
+- Last completed task: `P5-06` Verify safe areas and multitouch on small phones and tablets
 - Blockers: Flutter doctor reports a non-blocking `0.0.0-unknown` version-metadata warning and that the Visual Studio Windows desktop workload is absent; neither is required for the Android client or the .NET WPF host.
 - Gate G0: PASS. Pummel Party accepts four X360 plus four DS4 virtual targets as eight independent players.
+- Gate G4: PASS. Automatic discovery and manual IPv4 fallback validated.
+- Gate G5: PASS. Safe areas, extreme cutouts, tablet ergonomics, profile recovery, and neutralization safety verified.
 - Branch exception: On `codex/defer-g3-physical-validation`, the project owner authorized P4 work before the remaining G3 physical compatibility matrix and two-hour load run. G3 remains deferred and must not be reported as passed or used as release evidence.
 
 ## Repository Shape
@@ -455,7 +457,7 @@ Evidence (2026-08-31, user-reported manual verification):
 - [x] Validate the layout with multitouch, accidental touch prevention, landscape orientation, and small-phone safe areas.
 - [x] Add optional rumble forwarding over WebSocket.
 - [x] Add QR connection, tray behavior, single-instance handling, and start-at-login.
-- [ ] Verify safe areas and multitouch on small phones and tablets.
+- [x] Verify safe areas and multitouch on small phones and tablets.
 
 P5 fixed-layout implementation evidence (2026-08-31):
 - User authorized a touch-first arrangement instead of Xbox/PS4 geometry.
@@ -513,7 +515,16 @@ P5 modern UI/UX redesign for PC (WPF) and Android (Flutter) evidence (2026-09-15
 - Redesigned Android `ConnectPage` in `main.dart` with console dark theme (#0b0e12, #11161c), header shortcut to offline `ControllerTestPadPage`, enhanced profile card with live deadzone, sensitivity and trigger mode chips, clipboard paste buttons on IP and PIN fields, monospace spaced PIN, and fitted action buttons (SCAN QR, FIND SERVER, CONNECT) resilient to landscape (640x320) and portrait (360x640) at 1.5x/2.0x text scales.
 - Added 3 new widget tests in `connect_page_test.dart` (offline test pad shortcut, IP clipboard paste, PIN clipboard paste with digit sanitization); verified `flutter analyze --no-pub` (0 issues), `flutter test --no-pub` (60/60 tests pass), and `flutter build apk --debug --no-pub` (built in 12.2s). All 63 .NET tests pass.
 
-Gate `G5`: invalid profiles recover to defaults and no customization can bypass neutralization behavior.
+P5 safe areas, cutouts and tablet verification evidence (2026-10-19):
+- Expanded `mobile/test/controller_layout_test.dart` to cover tablet viewports in landscape: `Size(1024, 768)` (iPad 4:3), `Size(1280, 800)` (Android Tablet 16:10), and `Size(1180, 820)` (iPad Air) across text scales 1.0x, 1.5x, and 2.0x.
+- Added automated assertions verifying asymmetric display cutouts (`EdgeInsets.fromLTRB(44, 28, 24, 16)`) on compact and ultracompact phones (`Size(640, 320)`, `Size(740, 360)`, `Size(800, 360)`), confirming strict containment within safe areas, minimum 48px hit areas, and >= 8px gutters between all controls.
+- Verified programmatically that 4:3 and 16:10 ratios preserve ergonomic aspect ratios for action buttons (A/B/X/Y: 0.35..2.8), sticks (LS/RS: 0.30..2.8 with shortest side >= 100px), and D-pad (0.25..2.5 with shortest side >= 80px), as well as simultaneous multi-touch stick and button gestures without collapsing.
+- Verified automated tests:
+  - `flutter analyze --no-pub` -> PASS, 0 issues found (43.0s).
+  - `flutter test --no-pub` -> PASS, 93/93 tests (14s).
+  - `dotnet test windows/Pulgapp.sln --configuration Release -p:Platform=x64` -> PASS, 67/67 tests (4.5s).
+
+Gate `G5`: PASS. Safe areas, display cutouts, tablet ergonomics, schema recovery, and neutralization safety verified. Proceed to Phase P6.
 
 ## Phase P6: Packaging And Release Hardening
 

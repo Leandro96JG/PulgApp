@@ -5,16 +5,19 @@ import android.net.wifi.WifiManager
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.plugin.common.MethodChannel
+import kotlin.math.max
 
 class MainActivity : FlutterActivity() {
     private var multicastLock: WifiManager.MulticastLock? = null
+    private var vibrator: android.os.Vibrator? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val preferences = getSharedPreferences("pulgapp", MODE_PRIVATE)
         MethodChannel(flutterEngine!!.dartExecutor.binaryMessenger, "pulgapp/preferences")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
-                    "getAll" -> result.success(preferences.all.mapValues { it.value as String })
+                    "getAll" -> result.success(preferences.all.mapValues { it.value?.toString() ?: "" })
                     "setString" -> {
                         val key = call.argument<String>("key")
                         val value = call.argument<String>("value")
@@ -43,13 +46,14 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
-        val vibrator = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+        val activeVibrator = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
             val vibratorManager = getSystemService(android.content.Context.VIBRATOR_MANAGER_SERVICE) as android.os.VibratorManager
             vibratorManager.defaultVibrator
         } else {
             @Suppress("DEPRECATION")
             getSystemService(android.content.Context.VIBRATOR_SERVICE) as android.os.Vibrator
         }
+        vibrator = activeVibrator
         MethodChannel(flutterEngine!!.dartExecutor.binaryMessenger, "pulgapp/vibrate")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -62,7 +66,7 @@ class MainActivity : FlutterActivity() {
                                     "tick" -> android.os.VibrationEffect.EFFECT_TICK
                                     else -> android.os.VibrationEffect.EFFECT_CLICK
                                 }
-                                vibrator.vibrate(android.os.VibrationEffect.createPredefined(effectId))
+                                activeVibrator.vibrate(android.os.VibrationEffect.createPredefined(effectId))
                                 played = true
                             } catch (_: Exception) {
                                 played = false
@@ -80,21 +84,49 @@ class MainActivity : FlutterActivity() {
                                 else -> 110
                             }
                             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                                val amp = if (vibrator.hasAmplitudeControl()) amplitude else android.os.VibrationEffect.DEFAULT_AMPLITUDE
-                                vibrator.vibrate(android.os.VibrationEffect.createOneShot(durationMs, amp))
+                                val amp = if (activeVibrator.hasAmplitudeControl()) amplitude else android.os.VibrationEffect.DEFAULT_AMPLITUDE
+                                activeVibrator.vibrate(android.os.VibrationEffect.createOneShot(durationMs, amp))
                             } else {
                                 @Suppress("DEPRECATION")
-                                vibrator.vibrate(durationMs)
+                                activeVibrator.vibrate(durationMs)
+                            }
+                        }
+                        result.success(null)
+                    }
+                    "rumble" -> {
+                        val low = (call.argument<Number>("lowFrequency")?.toInt() ?: 0).coerceIn(0, 255)
+                        val high = (call.argument<Number>("highFrequency")?.toInt() ?: 0).coerceIn(0, 255)
+                        if (low == 0 && high == 0) {
+                            activeVibrator.cancel()
+                        } else {
+                            val amplitude = max(low, high).coerceIn(1, 255)
+                            val durationMs = 60L
+                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                                val amp = if (activeVibrator.hasAmplitudeControl()) amplitude else android.os.VibrationEffect.DEFAULT_AMPLITUDE
+                                activeVibrator.vibrate(android.os.VibrationEffect.createOneShot(durationMs, amp))
+                            } else {
+                                @Suppress("DEPRECATION")
+                                activeVibrator.vibrate(durationMs)
                             }
                         }
                         result.success(null)
                     }
                     "cancel" -> {
-                        vibrator.cancel()
+                        activeVibrator.cancel()
                         result.success(null)
                     }
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    override fun onDestroy() {
+        multicastLock?.takeIf { it.isHeld }?.release()
+        multicastLock = null
+        try {
+            vibrator?.cancel()
+        } catch (_: Exception) {
+        }
+        super.onDestroy()
     }
 }

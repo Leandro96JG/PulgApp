@@ -24,6 +24,7 @@ android/local.properties
 *.log
 TestResults/
 artifacts/
+repomix-output.xml
 
 # Local secrets and environment overrides
 .env

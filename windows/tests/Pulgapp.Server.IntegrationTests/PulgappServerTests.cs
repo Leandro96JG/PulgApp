@@ -342,4 +342,51 @@ public sealed class PulgappServerTests
         Assert.Equal(180, rumble.RootElement.GetProperty("lowFrequency").GetByte());
         Assert.Equal(64, rumble.RootElement.GetProperty("highFrequency").GetByte());
     }
+
+    [Fact]
+    public async Task PingSlotSendsRumblePulseToSlotAndReturnsFalseForInactiveSlot()
+    {
+        var factory = new FakeControllerFactory();
+        await using var server = new PulgappServer(new PulgappServerOptions(FindAvailablePort(), 0, "482913"), new SessionCoordinator(factory, TimeProvider.System));
+        await server.StartAsync();
+
+        // Slot 1 is not yet connected
+        Assert.False(await server.PingSlotAsync(1));
+
+        using var socket = new ClientWebSocket();
+        await socket.ConnectAsync(new Uri($"ws://127.0.0.1:{GetTcpPort(server)}/control"), CancellationToken.None);
+        await SendJsonAsync(socket, new
+        {
+            v = 1,
+            type = "hello",
+            clientId = Guid.NewGuid(),
+            clientName = "Ping Phone",
+            appVersion = "0.1.0",
+            pin = "482913",
+            capabilities = new[] { "udp_input_v1", "rumble_v1" },
+        });
+
+        using var welcome = await ReceiveJsonAsync(socket);
+        Assert.Equal("welcome", welcome.RootElement.GetProperty("type").GetString());
+        var slot = welcome.RootElement.GetProperty("slot").GetInt32();
+        Assert.Equal(1, slot);
+
+        // Ping slot 1
+        Assert.True(await server.PingSlotAsync(1));
+
+        // Slot 2 is still free
+        Assert.False(await server.PingSlotAsync(2));
+
+        // First rumble message: activation pulse
+        using var rumbleOn = await ReceiveJsonAsync(socket);
+        Assert.Equal("rumble", rumbleOn.RootElement.GetProperty("type").GetString());
+        Assert.Equal(220, rumbleOn.RootElement.GetProperty("lowFrequency").GetByte());
+        Assert.Equal(220, rumbleOn.RootElement.GetProperty("highFrequency").GetByte());
+
+        // Second rumble message: shut off after 150ms
+        using var rumbleOff = await ReceiveJsonAsync(socket);
+        Assert.Equal("rumble", rumbleOff.RootElement.GetProperty("type").GetString());
+        Assert.Equal(0, rumbleOff.RootElement.GetProperty("lowFrequency").GetByte());
+        Assert.Equal(0, rumbleOff.RootElement.GetProperty("highFrequency").GetByte());
+    }
 }

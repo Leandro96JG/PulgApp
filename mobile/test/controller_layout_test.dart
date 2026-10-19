@@ -39,6 +39,7 @@ Future<void> showController(
   GamepadInputModel model, {
   Size size = const Size(740, 360),
   double scale = 1,
+  EdgeInsets padding = const EdgeInsets.fromLTRB(24, 24, 24, 8),
   bool enabled = true,
   ControllerType controllerType = ControllerType.x360,
   ControllerStickSettings stickSettings = ControllerStickSettings.defaults,
@@ -54,7 +55,7 @@ Future<void> showController(
       home: MediaQuery(
         data: MediaQueryData(
           size: size,
-          padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
+          padding: padding,
           textScaler: TextScaler.linear(scale),
         ),
         child: Scaffold(
@@ -162,6 +163,9 @@ void main() {
     Size(800, 360),
     Size(915, 412),
     Size(1280, 720),
+    Size(1024, 768),
+    Size(1280, 800),
+    Size(1180, 820),
   ]) {
     for (final scale in [1.0, 1.5, 2.0]) {
       testWidgets('all targets fit and remain separate at $size text $scale', (
@@ -192,6 +196,158 @@ void main() {
         model.dispose();
       });
     }
+  }
+
+  for (final size in const [
+    Size(640, 320),
+    Size(740, 360),
+    Size(800, 360),
+  ]) {
+    for (final scale in [1.0, 1.5, 2.0]) {
+      testWidgets(
+        'asymmetric display cutout preserves safe area and gutters at $size text $scale',
+        (tester) async {
+          const cutoutPadding = EdgeInsets.fromLTRB(44, 28, 24, 16);
+          final model = GamepadInputModel();
+          await showController(
+            tester,
+            model,
+            size: size,
+            scale: scale,
+            padding: cutoutPadding,
+          );
+          expect(tester.takeException(), isNull);
+          final safe = Rect.fromLTRB(
+            cutoutPadding.left,
+            cutoutPadding.top,
+            size.width - cutoutPadding.right,
+            size.height - cutoutPadding.bottom,
+          );
+          final rects = _ids.map((id) => tester.getRect(control(id))).toList();
+          for (var i = 0; i < rects.length; i++) {
+            expect(safe.contains(rects[i].topLeft), isTrue, reason: _ids[i]);
+            expect(safe.contains(rects[i].bottomRight), isTrue, reason: _ids[i]);
+            expect(
+              rects[i].shortestSide,
+              greaterThanOrEqualTo(48),
+              reason: _ids[i],
+            );
+            for (var j = i + 1; j < rects.length; j++) {
+              expect(
+                rects[i].overlaps(rects[j].inflate(7.9)),
+                isFalse,
+                reason: '${_ids[i]} and ${_ids[j]} need an 8px gutter',
+              );
+            }
+          }
+          await tester.pumpWidget(const SizedBox());
+          model.dispose();
+        },
+      );
+    }
+  }
+
+  for (final (label, size) in const [
+    ('4:3 iPad (1024x768)', Size(1024, 768)),
+    ('16:10 Android Tablet (1280x800)', Size(1280, 800)),
+    ('iPad Air (1180x820)', Size(1180, 820)),
+  ]) {
+    testWidgets('controls maintain ergonomic touch proportions in $label', (
+      tester,
+    ) async {
+      final model = GamepadInputModel();
+      await showController(tester, model, size: size);
+      expect(tester.takeException(), isNull);
+
+      // Verify action buttons A, B, X, Y touch targets and aspect ratios
+      for (final id in ['A', 'B', 'X', 'Y']) {
+        final rect = tester.getRect(control(id));
+        expect(
+          rect.shortestSide,
+          greaterThanOrEqualTo(48),
+          reason: '$id shortestSide',
+        );
+        final aspect = rect.width / rect.height;
+        expect(
+          aspect,
+          inInclusiveRange(0.35, 2.8),
+          reason:
+              '$id aspect ratio should remain comfortable without collapsing',
+        );
+      }
+
+      // Verify sticks LS and RS touch surfaces and aspect ratios
+      for (final id in ['LS', 'RS']) {
+        final rect = tester.getRect(control(id));
+        expect(
+          rect.shortestSide,
+          greaterThanOrEqualTo(100),
+          reason: '$id stick zone',
+        );
+        final aspect = rect.width / rect.height;
+        expect(
+          aspect,
+          inInclusiveRange(0.30, 2.8),
+          reason:
+              '$id stick aspect ratio should remain balanced for thumb movement',
+        );
+      }
+
+      // Verify D-pad touch zone
+      final dpadRect = tester.getRect(control('D-pad'));
+      expect(
+        dpadRect.shortestSide,
+        greaterThanOrEqualTo(80),
+        reason: 'D-pad zone',
+      );
+      final dpadAspect = dpadRect.width / dpadRect.height;
+      expect(
+        dpadAspect,
+        inInclusiveRange(0.25, 2.5),
+        reason: 'D-pad aspect ratio should remain usable without collapsing',
+      );
+
+      // Verify triggers and bumpers
+      for (final id in ['LT', 'RT', 'LB', 'RB']) {
+        final rect = tester.getRect(control(id));
+        expect(
+          rect.shortestSide,
+          greaterThanOrEqualTo(48),
+          reason: '$id target',
+        );
+      }
+
+      // Verify multitouch functionality in tablet viewports
+      final lsGesture = await tester.startGesture(
+        tester.getCenter(control('LS')),
+        pointer: 1,
+      );
+      final rsGesture = await tester.startGesture(
+        tester.getCenter(control('RS')),
+        pointer: 2,
+      );
+      final aGesture = await tester.startGesture(
+        tester.getCenter(control('A')),
+        pointer: 3,
+      );
+
+      await lsGesture.moveBy(const Offset(-40, -40));
+      await rsGesture.moveBy(const Offset(40, 40));
+
+      expect(model.state.leftX, lessThan(0));
+      expect(model.state.leftY, greaterThan(0));
+      expect(model.state.rightX, greaterThan(0));
+      expect(model.state.rightY, lessThan(0));
+      expect(model.state.buttons & GamepadButton.a, GamepadButton.a);
+
+      await lsGesture.cancel();
+      await rsGesture.up();
+      await aGesture.up();
+      expect(model.state, GamepadState.neutral);
+
+      await tester.pumpWidget(const SizedBox());
+      model.dispose();
+    });
   }
 
   testWidgets(

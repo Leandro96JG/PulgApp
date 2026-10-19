@@ -23,6 +23,8 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _refreshTimer;
     private readonly AppSettings _settings;
     private readonly SystemTrayManager _trayManager;
+    private readonly SlotDashboardRow[] _slotRows = Enumerable.Range(1, 8).Select(slot => new SlotDashboardRow(slot)).ToArray();
+    private bool _isRefreshing;
     private PulgappServer? _server;
     private X360VirtualControllerFactory? _controllerFactory;
     private string _driverStatus = "No verificado";
@@ -53,7 +55,9 @@ public partial class MainWindow : Window
             IpSelectorComboBox.SelectedIndex = 0;
         }
 
-        _refreshTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(500), DispatcherPriority.Background, RefreshDashboard, Dispatcher);
+        SlotsItemsControl.ItemsSource = _slotRows;
+
+        _refreshTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(33), DispatcherPriority.Normal, RefreshDashboard, Dispatcher);
         _refreshTimer.Start();
         RefreshDashboard(this, EventArgs.Empty);
 
@@ -146,7 +150,23 @@ public partial class MainWindow : Window
         await RefreshDashboardAsync();
     }
 
-    private async void RefreshDashboard(object? sender, EventArgs e) => await RefreshDashboardAsync();
+    private async void RefreshDashboard(object? sender, EventArgs e)
+    {
+        if (_isRefreshing)
+        {
+            return;
+        }
+
+        _isRefreshing = true;
+        try
+        {
+            await RefreshDashboardAsync();
+        }
+        finally
+        {
+            _isRefreshing = false;
+        }
+    }
 
     private async Task RefreshDashboardAsync()
     {
@@ -165,10 +185,24 @@ public partial class MainWindow : Window
         PortsText.Text = status is null ? "TCP 26760 • UDP 26761" : $"TCP {status.TcpPort} • UDP {status.UdpPort}";
         PinText.Text = status?.Pin ?? "------";
 
-        var activeSlotsCount = status?.Slots.Count(s => s.ConnectionState.Equals("Connected", StringComparison.OrdinalIgnoreCase)) ?? 0;
+        var activeSlotsCount = status?.Slots.Count(s => s.State is LobbySlotState.Active or LobbySlotState.InputTimedOut) ?? 0;
         ActivePlayersCounterText.Text = $"{activeSlotsCount} / 8 jugadores";
 
-        SlotsItemsControl.ItemsSource = status?.Slots.Select(slot => new SlotDashboardRow(slot)).ToArray() ?? [];
+        if (status is not null)
+        {
+            for (var i = 0; i < status.Slots.Count && i < _slotRows.Length; i++)
+            {
+                _slotRows[i].Update(status.Slots[i]);
+            }
+        }
+        else
+        {
+            for (var i = 0; i < _slotRows.Length; i++)
+            {
+                _slotRows[i].Update(null);
+            }
+        }
+
         StartButton.IsEnabled = status is null;
         StopButton.IsEnabled = status is not null;
         RegeneratePinButton.IsEnabled = status is not null;
@@ -186,6 +220,10 @@ public partial class MainWindow : Window
             QrCodeImage.Source = null;
             QrCodeImage.Visibility = Visibility.Collapsed;
             QrPlaceholderText.Visibility = Visibility.Visible;
+            if (CouchModeOverlay.Visibility == Visibility.Visible)
+            {
+                CouchModeOverlay.Visibility = Visibility.Collapsed;
+            }
             _lastQrPin = null;
             _lastQrIp = null;
             _lastGeneratedUri = null;
@@ -219,6 +257,13 @@ public partial class MainWindow : Window
             QrCodeImage.Source = bitmap;
             QrCodeImage.Visibility = Visibility.Visible;
             QrPlaceholderText.Visibility = Visibility.Collapsed;
+
+            if (CouchModeOverlay.Visibility == Visibility.Visible)
+            {
+                CouchQrCodeImage.Source = bitmap;
+                CouchPinText.Text = pin;
+                CouchIpText.Text = $"{selectedIp} : {status.TcpPort}";
+            }
         }
         catch
         {
@@ -226,6 +271,53 @@ public partial class MainWindow : Window
             QrCodeImage.Visibility = Visibility.Collapsed;
             QrPlaceholderText.Visibility = Visibility.Visible;
             _lastGeneratedUri = null;
+        }
+    }
+
+    private void Window_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == System.Windows.Input.Key.Escape && CouchModeOverlay.Visibility == Visibility.Visible)
+        {
+            CouchModeOverlay.Visibility = Visibility.Collapsed;
+            e.Handled = true;
+        }
+    }
+
+    private void QrCode_MouseLeftButtonUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (QrCodeImage.Source is not null)
+        {
+            CouchQrCodeImage.Source = QrCodeImage.Source;
+            CouchPinText.Text = PinText.Text;
+            CouchIpText.Text = $"{IpSelectorComboBox.SelectedItem} : {PortsText.Text}";
+            CouchModeOverlay.Visibility = Visibility.Visible;
+        }
+    }
+
+    private void CloseCouchMode_Click(object sender, RoutedEventArgs e)
+    {
+        CouchModeOverlay.Visibility = Visibility.Collapsed;
+    }
+
+    private void CouchModeOverlay_MouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        CouchModeOverlay.Visibility = Visibility.Collapsed;
+    }
+
+    private void CouchModeCard_MouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+    }
+
+    private async void PingSlotButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_server is not null && sender is FrameworkElement { Tag: int slot })
+        {
+            var sent = await _server.PingSlotAsync(slot);
+            if (sent && sender is System.Windows.Controls.Button btn)
+            {
+                ShowCopyFeedback(btn, "¡Vibrando!");
+            }
         }
     }
 
@@ -339,79 +431,157 @@ public partial class MainWindow : Window
             .Distinct(StringComparer.Ordinal)
             .DefaultIfEmpty("No se encontró dirección LAN IPv4.");
 
-    private sealed record SlotDashboardRow(PulgappSlotStatus Status)
+    private sealed class SlotDashboardRow : INotifyPropertyChanged
     {
-        public int SlotNumber => Status.Slot;
-        public bool IsXbox => Status.Slot <= 4;
-        public bool IsDs4 => Status.Slot > 4;
+        private static readonly SolidColorBrush FreeCardBg = CreateFrozenBrush(0x14, 0x17, 0x20);
+        private static readonly SolidColorBrush FreeCardBorder = CreateFrozenBrush(0x22, 0x28, 0x36);
+        private static readonly SolidColorBrush ActiveCardBg = CreateFrozenBrush(0x16, 0x20, 0x1A);
+        private static readonly SolidColorBrush ActiveCardBorder = CreateFrozenBrush(0x22, 0x54, 0x34);
+        private static readonly SolidColorBrush TimeoutCardBg = CreateFrozenBrush(0x22, 0x1C, 0x16);
+        private static readonly SolidColorBrush TimeoutCardBorder = CreateFrozenBrush(0x5A, 0x38, 0x16);
+        private static readonly SolidColorBrush ReservedCardBg = CreateFrozenBrush(0x1E, 0x19, 0x26);
+        private static readonly SolidColorBrush ReservedCardBorder = CreateFrozenBrush(0x4C, 0x2D, 0x6A);
 
-        public string PlayerBadge => $"P{Status.Slot} • {(IsXbox ? "X360" : "DS4")}";
+        private static readonly SolidColorBrush FreeStatusBg = CreateFrozenBrush(0x1A, 0x20, 0x2C);
+        private static readonly SolidColorBrush FreeStatusBorder = CreateFrozenBrush(0x33, 0x41, 0x55);
+        private static readonly SolidColorBrush FreeStatusFg = CreateFrozenBrush(0x64, 0x74, 0x8B);
 
-        public Brush BadgeBackground => IsXbox
-            ? new SolidColorBrush(Color.FromRgb(0x13, 0x36, 0x1F))
-            : new SolidColorBrush(Color.FromRgb(0x10, 0x2A, 0x46));
+        private static readonly SolidColorBrush ActiveStatusBg = CreateFrozenBrush(0x14, 0x38, 0x23);
+        private static readonly SolidColorBrush ActiveStatusBorder = CreateFrozenBrush(0x22, 0xC5, 0x5E);
+        private static readonly SolidColorBrush ActiveStatusFg = CreateFrozenBrush(0x4A, 0xDE, 0x80);
 
-        public Brush BadgeForeground => IsXbox
-            ? new SolidColorBrush(Color.FromRgb(0x4A, 0xDE, 0x80))
-            : new SolidColorBrush(Color.FromRgb(0x38, 0xBD, 0xF8));
+        private static readonly SolidColorBrush TimeoutStatusBg = CreateFrozenBrush(0x3D, 0x26, 0x10);
+        private static readonly SolidColorBrush TimeoutStatusBorder = CreateFrozenBrush(0xF5, 0x9E, 0x0B);
+        private static readonly SolidColorBrush TimeoutStatusFg = CreateFrozenBrush(0xFB, 0xBF, 0x24);
 
-        public bool IsConnected => string.Equals(Status.ConnectionState, "Connected", StringComparison.OrdinalIgnoreCase);
-        public bool IsLeased => string.Equals(Status.ConnectionState, "Leased", StringComparison.OrdinalIgnoreCase);
+        private static readonly SolidColorBrush ReservedStatusBg = CreateFrozenBrush(0x32, 0x1F, 0x45);
+        private static readonly SolidColorBrush ReservedStatusBorder = CreateFrozenBrush(0xA8, 0x55, 0xF7);
+        private static readonly SolidColorBrush ReservedStatusFg = CreateFrozenBrush(0xC0, 0x84, 0xFC);
 
-        public string ClientNameDisplay => IsConnected || IsLeased
-            ? Status.ClientName
+        private static readonly SolidColorBrush TextWhite = CreateFrozenBrush(0xF8, 0xFA, 0xFC);
+        private static readonly SolidColorBrush TextMuted = CreateFrozenBrush(0x64, 0x74, 0x8B);
+        private static readonly SolidColorBrush TextAmber = CreateFrozenBrush(0xFD, 0xE6, 0x8A);
+        private static readonly SolidColorBrush TextPurple = CreateFrozenBrush(0xE9, 0xD5, 0xFF);
+
+        private static readonly SolidColorBrush XboxStickDot = CreateFrozenBrush(0x4A, 0xDE, 0x80);
+        private static readonly SolidColorBrush Ds4StickDot = CreateFrozenBrush(0x38, 0xBD, 0xF8);
+
+        private static readonly SolidColorBrush XboxTrigger = CreateFrozenBrush(0x22, 0xC5, 0x5E);
+        private static readonly SolidColorBrush Ds4Trigger = CreateFrozenBrush(0x02, 0x84, 0xC7);
+
+        private static readonly SolidColorBrush BtnOffBg = CreateFrozenBrush(0x14, 0x18, 0x22);
+        private static readonly SolidColorBrush BtnOffBorder = CreateFrozenBrush(0x28, 0x31, 0x42);
+        private static readonly SolidColorBrush BtnOffFg = CreateFrozenBrush(0x47, 0x55, 0x69);
+
+        private static readonly SolidColorBrush BtnXboxOnBg = CreateFrozenBrush(0x1E, 0x4B, 0x27);
+        private static readonly SolidColorBrush BtnXboxOnBorder = CreateFrozenBrush(0x4A, 0xDE, 0x80);
+        private static readonly SolidColorBrush BtnXboxOnFg = CreateFrozenBrush(0x4A, 0xDE, 0x80);
+
+        private static readonly SolidColorBrush BtnDs4OnBg = CreateFrozenBrush(0x1A, 0x3E, 0x66);
+        private static readonly SolidColorBrush BtnDs4OnBorder = CreateFrozenBrush(0x38, 0xBD, 0xF8);
+        private static readonly SolidColorBrush BtnDs4OnFg = CreateFrozenBrush(0x38, 0xBD, 0xF8);
+
+        private PulgappSlotStatus? _status;
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        public SlotDashboardRow(int slotNumber)
+        {
+            SlotNumber = slotNumber;
+        }
+
+        public int SlotNumber { get; }
+        public bool IsXbox => SlotNumber <= 4;
+        public bool IsDs4 => SlotNumber > 4;
+
+        public string PlayerBadge => $"P{SlotNumber} • {(IsXbox ? "X360" : "DS4")}";
+
+        public Style? BadgeStyle => System.Windows.Application.Current?.TryFindResource(IsXbox ? "XboxBadge" : "Ds4Badge") as Style;
+
+        public bool IsConnected => _status?.State is LobbySlotState.Active;
+        public bool IsTimeout => _status?.State is LobbySlotState.InputTimedOut;
+        public bool IsReserved => _status?.State is LobbySlotState.Reserved;
+        public bool IsFree => _status is null || _status.State is LobbySlotState.Free;
+
+        public string ClientNameDisplay => _status is not null && !IsFree
+            ? _status.ClientName
             : "Ranura disponible";
 
-        public string IpAddressDisplay => IsConnected || IsLeased
-            ? Status.SourceIpAddress
+        public string IpAddressDisplay => _status is not null && !IsFree
+            ? _status.SourceIpAddress
             : "Esperando conexión...";
 
-        public Brush ClientForeground => IsConnected
-            ? new SolidColorBrush(Color.FromRgb(0xF8, 0xFA, 0xFC))
-            : new SolidColorBrush(Color.FromRgb(0x64, 0x74, 0x8B));
+        public Brush ClientForeground => IsConnected ? TextWhite : (IsTimeout ? TextAmber : (IsReserved ? TextPurple : TextMuted));
 
         public string ConnectionStateDisplay => IsConnected
-            ? "Conectado"
-            : (IsLeased ? "En espera" : "Libre");
+            ? "Activo"
+            : (IsTimeout
+                ? "Timeout"
+                : (IsReserved ? "Reservado (15s)" : "Libre"));
 
         public Brush StatusBackground => IsConnected
-            ? new SolidColorBrush(Color.FromRgb(0x13, 0x38, 0x20))
-            : (IsLeased
-                ? new SolidColorBrush(Color.FromRgb(0x3A, 0x2A, 0x10))
-                : new SolidColorBrush(Color.FromRgb(0x1A, 0x1F, 0x29)));
+            ? ActiveStatusBg
+            : (IsTimeout ? TimeoutStatusBg : (IsReserved ? ReservedStatusBg : FreeStatusBg));
 
         public Brush StatusBorder => IsConnected
-            ? new SolidColorBrush(Color.FromRgb(0x22, 0xC5, 0x5E))
-            : (IsLeased
-                ? new SolidColorBrush(Color.FromRgb(0xF5, 0x9E, 0x0B))
-                : new SolidColorBrush(Color.FromRgb(0x2D, 0x34, 0x45)));
+            ? ActiveStatusBorder
+            : (IsTimeout ? TimeoutStatusBorder : (IsReserved ? ReservedStatusBorder : FreeStatusBorder));
 
         public Brush StatusForeground => IsConnected
-            ? new SolidColorBrush(Color.FromRgb(0x4A, 0xDE, 0x80))
-            : (IsLeased
-                ? new SolidColorBrush(Color.FromRgb(0xFB, 0xBF, 0x24))
-                : new SolidColorBrush(Color.FromRgb(0x64, 0x74, 0x8B)));
+            ? ActiveStatusFg
+            : (IsTimeout ? TimeoutStatusFg : (IsReserved ? ReservedStatusFg : FreeStatusFg));
 
         public string MetricsDisplay => IsConnected
-            ? $"{Status.PacketRate:0} Hz • {Status.Rtt} ms"
-            : "-";
+            ? $"{_status!.PacketRate:0} Hz"
+            : (IsTimeout ? "Timeout" : (IsReserved ? "Lease (15s)" : "—"));
 
         public string XInputIndexDisplay => IsXbox
-            ? $"XInput #{Status.XInputUserIndex}"
+            ? $"XInput #{SlotNumber - 1}"
             : "DirectInput / HID";
 
         public Brush CardBackground => IsConnected
-            ? new SolidColorBrush(Color.FromRgb(0x18, 0x22, 0x1D))
-            : (IsLeased
-                ? new SolidColorBrush(Color.FromRgb(0x22, 0x1E, 0x18))
-                : new SolidColorBrush(Color.FromRgb(0x17, 0x1B, 0x24)));
+            ? ActiveCardBg
+            : (IsTimeout ? TimeoutCardBg : (IsReserved ? ReservedCardBg : FreeCardBg));
 
         public Brush CardBorder => IsConnected
-            ? new SolidColorBrush(Color.FromRgb(0x23, 0x45, 0x30))
-            : (IsLeased
-                ? new SolidColorBrush(Color.FromRgb(0x4A, 0x38, 0x1A))
-                : new SolidColorBrush(Color.FromRgb(0x24, 0x2C, 0x3A)));
+            ? ActiveCardBorder
+            : (IsTimeout ? TimeoutCardBorder : (IsReserved ? ReservedCardBorder : FreeCardBorder));
 
-        public bool CanKick => Status.CanKick;
+        public bool CanKick => _status?.CanKick ?? false;
+        public bool CanPing => IsConnected;
+
+        public Visibility InputMonitorVisibility => IsConnected ? Visibility.Visible : Visibility.Collapsed;
+        public Visibility NoInputVisibility => IsConnected ? Visibility.Collapsed : Visibility.Visible;
+
+        // Stick position: Canvas 20x20, Dot 6x6 -> Center is (7, 7), radius 7
+        public double LeftStickDotX => _status?.LastState is { } s ? Math.Clamp(7.0 + (s.LeftX / 32768.0) * 7.0, 0.0, 14.0) : 7.0;
+        public double LeftStickDotY => _status?.LastState is { } s ? Math.Clamp(7.0 - (s.LeftY / 32768.0) * 7.0, 0.0, 14.0) : 7.0;
+        public double RightStickDotX => _status?.LastState is { } s ? Math.Clamp(7.0 + (s.RightX / 32768.0) * 7.0, 0.0, 14.0) : 7.0;
+        public double RightStickDotY => _status?.LastState is { } s ? Math.Clamp(7.0 - (s.RightY / 32768.0) * 7.0, 0.0, 14.0) : 7.0;
+
+        // Triggers: width 0..28
+        public double LeftTriggerBarWidth => _status?.LastState is { } s ? Math.Clamp((s.LeftTrigger / 65535.0) * 28.0, 0.0, 28.0) : 0.0;
+        public double RightTriggerBarWidth => _status?.LastState is { } s ? Math.Clamp((s.RightTrigger / 65535.0) * 28.0, 0.0, 28.0) : 0.0;
+
+        public Brush StickDotBrush => IsXbox ? XboxStickDot : Ds4StickDot;
+        public Brush TriggerBrush => IsXbox ? XboxTrigger : Ds4Trigger;
+
+        public bool HasButtonPressed => _status?.LastState is { } s && s.Buttons != 0;
+        public Brush ButtonBadgeBackground => HasButtonPressed ? (IsXbox ? BtnXboxOnBg : BtnDs4OnBg) : BtnOffBg;
+        public Brush ButtonBadgeBorder => HasButtonPressed ? (IsXbox ? BtnXboxOnBorder : BtnDs4OnBorder) : BtnOffBorder;
+        public Brush ButtonBadgeForeground => HasButtonPressed ? (IsXbox ? BtnXboxOnFg : BtnDs4OnFg) : BtnOffFg;
+
+        public void Update(PulgappSlotStatus? status)
+        {
+            _status = status;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
+        }
+
+        private static SolidColorBrush CreateFrozenBrush(byte r, byte g, byte b)
+        {
+            var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
+            brush.Freeze();
+            return brush;
+        }
     }
 }

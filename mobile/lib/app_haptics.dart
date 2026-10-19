@@ -32,4 +32,16 @@ abstract final class AppHaptics {
       HapticFeedback.selectionClick();
     }
   }
+
+  /// Gamepad force feedback rumble with low and high frequency motor values (0..255).
+  static void rumble(int lowFrequency, int highFrequency) {
+    try {
+      _channel.invokeMethod<void>('rumble', {
+        'lowFrequency': lowFrequency,
+        'highFrequency': highFrequency,
+      }).catchError((_) {});
+    } catch (_) {
+      // Ignored when platform channel is not available
+    }
+  }
 }

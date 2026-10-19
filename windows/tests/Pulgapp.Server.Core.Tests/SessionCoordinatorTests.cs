@@ -247,6 +247,47 @@ public sealed class SessionCoordinatorTests
         Assert.Equal(1, fallback.Slot);
     }
 
+    [Fact]
+    public void Slot_tracks_and_reports_latest_gamepad_state_and_resets_on_timeout_and_clear()
+    {
+        var factory = new FakeFactory();
+        var coordinator = CreateCoordinator(factory, out var clock);
+        var credentials = coordinator.StartNew("client-1").Credentials!;
+
+        Assert.Null(coordinator.GetSlotStatuses()[0].LastState);
+
+        var snapshot = new InputSnapshot(
+            credentials.SessionId,
+            credentials.UdpToken,
+            1,
+            100,
+            CanonicalButtons.A | CanonicalButtons.B,
+            1234,
+            -5678,
+            9012,
+            -3456,
+            45000,
+            60000);
+
+        Assert.True(coordinator.TryAccept(snapshot));
+        var activeState = coordinator.GetSlotStatuses()[0].LastState;
+        Assert.NotNull(activeState);
+        Assert.Equal((uint)(CanonicalButtons.A | CanonicalButtons.B), activeState.Buttons);
+        Assert.Equal((short)1234, activeState.LeftX);
+        Assert.Equal((short)-5678, activeState.LeftY);
+        Assert.Equal((short)9012, activeState.RightX);
+        Assert.Equal((short)-3456, activeState.RightY);
+        Assert.Equal((ushort)45000, activeState.LeftTrigger);
+        Assert.Equal((ushort)60000, activeState.RightTrigger);
+
+        clock.Advance(TimeSpan.FromMilliseconds(250));
+        Assert.True(coordinator.CheckInputTimeout());
+        Assert.Equal(GamepadState.Neutral, coordinator.GetSlotStatuses()[0].LastState);
+
+        coordinator.HandleControlLoss(credentials.SessionId);
+        Assert.Null(coordinator.GetSlotStatuses()[0].LastState);
+    }
+
     private sealed class FakeTimeProvider : TimeProvider
     {
         private DateTimeOffset _utcNow = DateTimeOffset.UnixEpoch;

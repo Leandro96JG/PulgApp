@@ -42,7 +42,8 @@ public sealed record PulgappSlotStatus(
     TimeSpan? LastInputAge,
     double PacketRate,
     string Rtt,
-    string XInputUserIndex)
+    string XInputUserIndex,
+    GamepadState? LastState = null)
 {
     public bool CanKick => State != LobbySlotState.Free;
 }
@@ -177,6 +178,41 @@ public sealed class PulgappServer : IAsyncDisposable
         {
             _stateLock.Release();
         }
+    }
+
+    public async Task<bool> PingSlotAsync(int slot, CancellationToken cancellationToken = default)
+    {
+        await _stateLock.WaitAsync(cancellationToken);
+        ControlConnection? connection;
+        try
+        {
+            connection = _connections.Values.SingleOrDefault(c => c.Slot == slot);
+        }
+        finally
+        {
+            _stateLock.Release();
+        }
+
+        if (connection is null || !connection.SupportsRumble)
+        {
+            return false;
+        }
+
+        connection.EnqueueRumble(220, 220);
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(150, CancellationToken.None);
+                connection.EnqueueRumble(0, 0);
+            }
+            catch
+            {
+                // Ignore background vibration cancellation
+            }
+        });
+
+        return true;
     }
 
     public async Task StopAsync(CancellationToken cancellationToken = default)
@@ -692,7 +728,8 @@ public sealed class PulgappServer : IAsyncDisposable
             connection?.LastInputAt is { } inputAt ? now - inputAt : null,
             packetRate,
             "Unavailable",
-            "Not reported");
+            "Not reported",
+            slot.LastState);
     }
 
     private static async Task AwaitBackgroundTaskAsync(Task? task)

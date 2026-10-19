@@ -188,18 +188,97 @@ class _TouchControllerState extends State<TouchController>
                           child: IgnorePointer(
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
+                                horizontal: 6,
                               ),
-                              child: Text(
-                                widget.status,
-                                textAlign: TextAlign.center,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: widget.enabled
-                                      ? _accent
-                                      : const Color(0xffffb454),
+                              child: Center(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xff141a22)
+                                        .withValues(alpha: 0.90),
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(
+                                      color: (widget.enabled &&
+                                              !widget.status
+                                                  .toLowerCase()
+                                                  .contains('unavailable'))
+                                          ? const Color(0xff61d6a3)
+                                              .withValues(alpha: 0.35)
+                                          : const Color(0xffffb454)
+                                              .withValues(alpha: 0.45),
+                                      width: 1.0,
+                                    ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black.withValues(
+                                          alpha: 0.35,
+                                        ),
+                                        blurRadius: 6,
+                                        offset: const Offset(0, 2),
+                                      ),
+                                    ],
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Container(
+                                        width: 7,
+                                        height: 7,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          color: (widget.enabled &&
+                                                  !widget.status
+                                                      .toLowerCase()
+                                                      .contains('unavailable'))
+                                              ? const Color(0xff61d6a3)
+                                              : const Color(0xffffb454),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: ((widget.enabled &&
+                                                          !widget.status
+                                                              .toLowerCase()
+                                                              .contains(
+                                                                'unavailable',
+                                                              ))
+                                                      ? const Color(0xff61d6a3)
+                                                      : const Color(0xffffb454))
+                                                  .withValues(alpha: 0.6),
+                                              blurRadius: 6,
+                                              spreadRadius: 1,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(width: 7),
+                                      Flexible(
+                                        child: Text(
+                                          widget.status,
+                                          textAlign: TextAlign.center,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontFeatures: const [
+                                              FontFeature.tabularFigures(),
+                                            ],
+                                            fontSize: 11,
+                                            letterSpacing: 0.4,
+                                            fontWeight: FontWeight.w600,
+                                            color: (widget.enabled &&
+                                                    !widget.status
+                                                        .toLowerCase()
+                                                        .contains(
+                                                          'unavailable',
+                                                        ))
+                                                ? _accent
+                                                : const Color(0xffffb454),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
@@ -308,42 +387,95 @@ class _TouchButton extends StatelessWidget {
               : const Duration(milliseconds: 70),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: pressed ? color : _control,
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: pressed
+                  ? [
+                      color.withValues(alpha: 0.95),
+                      color.withValues(alpha: 0.75),
+                    ]
+                  : [
+                      const Color(0xff2a323d),
+                      const Color(0xff1a2027),
+                    ],
+            ),
             border: Border.all(
-              color: pressed ? color : color.withValues(alpha: .45),
-              width: 2,
+              color: pressed
+                  ? Colors.white.withValues(alpha: 0.95)
+                  : color.withValues(alpha: 0.45),
+              width: pressed ? 2.0 : 1.5,
             ),
             borderRadius: BorderRadius.circular(16),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    label,
-                    maxLines: 1,
-                    style: TextStyle(
-                      color: pressed ? _surface : color,
-                      fontSize: label.length == 1 ? 26 : 14,
-                      fontWeight: FontWeight.w700,
+            boxShadow: pressed
+                ? [
+                    BoxShadow(
+                      color: color.withValues(alpha: 0.65),
+                      blurRadius: 12,
+                      spreadRadius: 1,
                     ),
-                  ),
-                  if (remapped)
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.5),
+                      blurRadius: 3,
+                      offset: const Offset(0, 2),
+                    ),
+                  ]
+                : [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.5),
+                      blurRadius: 4,
+                      offset: const Offset(0, 3),
+                    ),
+                    BoxShadow(
+                      color: Colors.white.withValues(alpha: 0.06),
+                      blurRadius: 1,
+                      offset: const Offset(0, -1),
+                    ),
+                  ],
+          ),
+          child: AnimatedScale(
+            scale: pressed ? 0.95 : 1.0,
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 60),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
                     Text(
-                      '$positionLabel → $label',
+                      label,
                       maxLines: 1,
                       style: TextStyle(
-                        color: (pressed ? _surface : color).withValues(
-                          alpha: .78,
-                        ),
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
+                        color: pressed ? _surface : color,
+                        fontSize: label.length == 1 ? 26 : 14,
+                        fontWeight: FontWeight.w700,
+                        shadows: pressed
+                            ? null
+                            : [
+                                Shadow(
+                                  color: color.withValues(alpha: 0.4),
+                                  blurRadius: 6,
+                                ),
+                              ],
                       ),
                     ),
-                ],
+                    if (remapped)
+                      Text(
+                        '$positionLabel → $label',
+                        maxLines: 1,
+                        style: TextStyle(
+                          color: (pressed ? _surface : color).withValues(
+                            alpha: .85,
+                          ),
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -511,6 +643,7 @@ class _StickState extends State<_Stick> {
               origin.dy.clamp(radius, size.height - radius),
             )
           : Offset(size.width / 2, size.height / 2);
+      final thumbOffset = Offset(x, y) * diameter * .22;
       return Stack(
         children: [
           Positioned(
@@ -518,30 +651,60 @@ class _StickState extends State<_Stick> {
             top: center.dy - radius,
             width: diameter,
             height: diameter,
-            child: Container(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: isClickActive ? _accent : _outline,
-                  width: isClickActive ? 3 : 2,
-                ),
+            child: CustomPaint(
+              size: Size(diameter, diameter),
+              painter: _StickTelemetryPainter(
+                active: active,
+                isClickActive: isClickActive,
+                thumbOffset: thumbOffset,
+                accentColor: _accent,
               ),
               child: Center(
                 child: Transform.translate(
-                  offset: Offset(x, y) * diameter * .22,
+                  offset: thumbOffset,
                   child: Container(
                     width: diameter * .52,
                     height: diameter * .52,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: isClickActive
-                          ? _accent
-                          : (active ? _accent : _control),
-                      border: Border.all(
-                        color: _accent.withValues(alpha: .6),
-                        width: 2,
+                      gradient: RadialGradient(
+                        colors: isClickActive
+                            ? [
+                                const Color(0xffd4edfb),
+                                const Color(0xff70a8ce),
+                                const Color(0xff457c9f),
+                              ]
+                            : (active
+                                ? [
+                                    const Color(0xff3f5a70),
+                                    const Color(0xff233442),
+                                    const Color(0xff152028),
+                                  ]
+                                : [
+                                    const Color(0xff2e3640),
+                                    const Color(0xff20262e),
+                                    const Color(0xff161a20),
+                                  ]),
+                        stops: const [0.0, 0.7, 1.0],
                       ),
+                      border: Border.all(
+                        color: isClickActive
+                            ? Colors.white
+                            : (active ? _accent : _accent.withValues(alpha: .4)),
+                        width: isClickActive ? 2.5 : 2.0,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: (isClickActive || active)
+                              ? _accent.withValues(
+                                  alpha: isClickActive ? 0.7 : 0.4,
+                                )
+                              : Colors.black.withValues(alpha: 0.5),
+                          blurRadius: active ? 12 : 5,
+                          spreadRadius: active ? 1 : 0,
+                        ),
+                      ],
                     ),
                     child: Text(
                       isClickActive
@@ -549,8 +712,11 @@ class _StickState extends State<_Stick> {
                           : (widget.left ? 'LS' : 'RS'),
                       style: TextStyle(
                         fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: (active || isClickActive) ? _surface : _ink,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.5,
+                        color: (active || isClickActive)
+                            ? (isClickActive ? _surface : Colors.white)
+                            : _ink,
                       ),
                     ),
                   ),
@@ -562,6 +728,100 @@ class _StickState extends State<_Stick> {
       );
     },
   );
+}
+
+class _StickTelemetryPainter extends CustomPainter {
+  const _StickTelemetryPainter({
+    required this.active,
+    required this.isClickActive,
+    required this.thumbOffset,
+    required this.accentColor,
+  });
+
+  final bool active;
+  final bool isClickActive;
+  final Offset thumbOffset;
+  final Color accentColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = size.width / 2;
+
+    // Dark telemetry base circle
+    final basePaint = Paint()
+      ..color = const Color(0xff141a22).withValues(alpha: 0.85)
+      ..style = PaintingStyle.fill;
+    canvas.drawCircle(center, radius, basePaint);
+
+    // Concentric telemetry rings
+    final ringPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0;
+
+    // Outer perimeter ring
+    ringPaint.color = isClickActive
+        ? accentColor
+        : (active ? accentColor.withValues(alpha: 0.55) : _outline.withValues(alpha: 0.45));
+    ringPaint.strokeWidth = isClickActive ? 2.5 : (active ? 1.8 : 1.2);
+    canvas.drawCircle(center, radius, ringPaint);
+
+    // Middle ring (70%)
+    ringPaint.color = accentColor.withValues(alpha: active ? 0.25 : 0.12);
+    ringPaint.strokeWidth = 1.0;
+    canvas.drawCircle(center, radius * 0.70, ringPaint);
+
+    // Inner ring (40%)
+    ringPaint.color = accentColor.withValues(alpha: active ? 0.35 : 0.15);
+    canvas.drawCircle(center, radius * 0.40, ringPaint);
+
+    // Crosshair ticks on perimeter (N, S, W, E)
+    final tickPaint = Paint()
+      ..color = accentColor.withValues(alpha: active ? 0.55 : 0.25)
+      ..strokeWidth = 1.5;
+    const tickLen = 6.0;
+    canvas.drawLine(
+      Offset(center.dx, center.dy - radius),
+      Offset(center.dx, center.dy - radius + tickLen),
+      tickPaint,
+    );
+    canvas.drawLine(
+      Offset(center.dx, center.dy + radius - tickLen),
+      Offset(center.dx, center.dy + radius),
+      tickPaint,
+    );
+    canvas.drawLine(
+      Offset(center.dx - radius, center.dy),
+      Offset(center.dx - radius + tickLen, center.dy),
+      tickPaint,
+    );
+    canvas.drawLine(
+      Offset(center.dx + radius - tickLen, center.dy),
+      Offset(center.dx + radius, center.dy),
+      tickPaint,
+    );
+
+    // Guide line from center origin to thumb position
+    if (active && thumbOffset.distance > 2.0) {
+      final linePaint = Paint()
+        ..color = accentColor.withValues(alpha: 0.55)
+        ..strokeWidth = 2.0
+        ..strokeCap = StrokeCap.round;
+      canvas.drawLine(center, center + thumbOffset, linePaint);
+
+      final originDot = Paint()
+        ..color = accentColor.withValues(alpha: 0.75)
+        ..style = PaintingStyle.fill;
+      canvas.drawCircle(center, 3.5, originDot);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_StickTelemetryPainter oldDelegate) =>
+      oldDelegate.active != active ||
+      oldDelegate.isClickActive != isClickActive ||
+      oldDelegate.thumbOffset != thumbOffset ||
+      oldDelegate.accentColor != accentColor;
 }
 
 class _Dpad extends StatelessWidget {
@@ -597,47 +857,193 @@ class _Dpad extends StatelessWidget {
       }
       model.pressButton(pointer, bits);
     },
-    builder: (size, active, origin) => Stack(
-      children: [
-        for (final item in const [
-          (Alignment(0, -.72), Icons.keyboard_arrow_up, GamepadButton.dpadUp),
-          (
-            Alignment(0, .72),
-            Icons.keyboard_arrow_down,
-            GamepadButton.dpadDown,
-          ),
-          (
-            Alignment(-.82, 0),
-            Icons.keyboard_arrow_left,
-            GamepadButton.dpadLeft,
-          ),
-          (
-            Alignment(.82, 0),
-            Icons.keyboard_arrow_right,
-            GamepadButton.dpadRight,
-          ),
-        ])
-          Align(
-            alignment: item.$1,
-            child: Icon(
-              item.$2,
-              size: 28,
-              color: model.state.buttons & item.$3 != 0 ? _accent : _ink,
+    builder: (size, active, origin) {
+      final up = model.state.buttons & GamepadButton.dpadUp != 0;
+      final down = model.state.buttons & GamepadButton.dpadDown != 0;
+      final left = model.state.buttons & GamepadButton.dpadLeft != 0;
+      final right = model.state.buttons & GamepadButton.dpadRight != 0;
+
+      return Stack(
+        children: [
+          CustomPaint(
+            size: size,
+            painter: _DpadCrossPainter(
+              up: up,
+              down: down,
+              left: left,
+              right: right,
+              accentColor: _accent,
             ),
           ),
-        Center(
-          child: Container(
-            width: 8,
-            height: 8,
-            decoration: const BoxDecoration(
-              shape: BoxShape.circle,
-              color: _outline,
+          for (final item in [
+            (const Alignment(0, -.72), Icons.keyboard_arrow_up, up),
+            (const Alignment(0, .72), Icons.keyboard_arrow_down, down),
+            (const Alignment(-.78, 0), Icons.keyboard_arrow_left, left),
+            (const Alignment(.78, 0), Icons.keyboard_arrow_right, right),
+          ])
+            Align(
+              alignment: item.$1,
+              child: Icon(
+                item.$2,
+                size: 28,
+                color: item.$3 ? _surface : (active ? _accent : _ink),
+              ),
             ),
-          ),
-        ),
-      ],
-    ),
+        ],
+      );
+    },
   );
+}
+
+class _DpadCrossPainter extends CustomPainter {
+  const _DpadCrossPainter({
+    required this.up,
+    required this.down,
+    required this.left,
+    required this.right,
+    required this.accentColor,
+  });
+
+  final bool up;
+  final bool down;
+  final bool left;
+  final bool right;
+  final Color accentColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final crossSize = math.min(size.width, size.height) * 0.82;
+    final armW = crossSize * 0.34;
+    final halfCross = crossSize / 2;
+    final halfArm = armW / 2;
+
+    const inactiveBg = Color(0xff182028);
+    final activeBg = accentColor.withValues(alpha: 0.80);
+
+    void drawArm({
+      required Rect rect,
+      required bool active,
+      required Radius topLeft,
+      required Radius topRight,
+      required Radius bottomLeft,
+      required Radius bottomRight,
+    }) {
+      final rrect = RRect.fromRectAndCorners(
+        rect,
+        topLeft: topLeft,
+        topRight: topRight,
+        bottomLeft: bottomLeft,
+        bottomRight: bottomRight,
+      );
+
+      final paint = Paint()
+        ..color = active ? activeBg : inactiveBg
+        ..style = PaintingStyle.fill;
+      canvas.drawRRect(rrect, paint);
+
+      if (active) {
+        final glowPaint = Paint()
+          ..color = accentColor.withValues(alpha: 0.45)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.outer, 8);
+        canvas.drawRRect(rrect, glowPaint);
+      }
+
+      final borderPaint = Paint()
+        ..color = active
+            ? Colors.white.withValues(alpha: 0.9)
+            : _outline.withValues(alpha: 0.35)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = active ? 2.0 : 1.0;
+      canvas.drawRRect(rrect, borderPaint);
+    }
+
+    const r = Radius.circular(10);
+    // North arm
+    drawArm(
+      rect: Rect.fromLTRB(
+        center.dx - halfArm,
+        center.dy - halfCross,
+        center.dx + halfArm,
+        center.dy - halfArm + 2,
+      ),
+      active: up,
+      topLeft: r,
+      topRight: r,
+      bottomLeft: Radius.zero,
+      bottomRight: Radius.zero,
+    );
+
+    // South arm
+    drawArm(
+      rect: Rect.fromLTRB(
+        center.dx - halfArm,
+        center.dy + halfArm - 2,
+        center.dx + halfArm,
+        center.dy + halfCross,
+      ),
+      active: down,
+      topLeft: Radius.zero,
+      topRight: Radius.zero,
+      bottomLeft: r,
+      bottomRight: r,
+    );
+
+    // West arm
+    drawArm(
+      rect: Rect.fromLTRB(
+        center.dx - halfCross,
+        center.dy - halfArm,
+        center.dx - halfArm + 2,
+        center.dy + halfArm,
+      ),
+      active: left,
+      topLeft: r,
+      topRight: Radius.zero,
+      bottomLeft: r,
+      bottomRight: Radius.zero,
+    );
+
+    // East arm
+    drawArm(
+      rect: Rect.fromLTRB(
+        center.dx + halfArm - 2,
+        center.dy - halfArm,
+        center.dx + halfCross,
+        center.dy + halfArm,
+      ),
+      active: right,
+      topLeft: Radius.zero,
+      topRight: r,
+      bottomLeft: Radius.zero,
+      bottomRight: r,
+    );
+
+    // Center core
+    final centerRect = Rect.fromCenter(
+      center: center,
+      width: armW,
+      height: armW,
+    );
+    final anyActive = up || down || left || right;
+    final centerPaint = Paint()
+      ..color = anyActive ? const Color(0xff222d38) : const Color(0xff182028)
+      ..style = PaintingStyle.fill;
+    canvas.drawRect(centerRect, centerPaint);
+
+    final pivotPaint = Paint()
+      ..color = (anyActive ? accentColor : _outline).withValues(alpha: 0.6)
+      ..style = PaintingStyle.fill;
+    canvas.drawCircle(center, 5.0, pivotPaint);
+  }
+
+  @override
+  bool shouldRepaint(_DpadCrossPainter oldDelegate) =>
+      oldDelegate.up != up ||
+      oldDelegate.down != down ||
+      oldDelegate.left != left ||
+      oldDelegate.right != right ||
+      oldDelegate.accentColor != accentColor;
 }
 
 class _Trigger extends StatelessWidget {
@@ -668,31 +1074,89 @@ class _Trigger extends StatelessWidget {
         amount: amount,
       );
     },
-    builder: (size, active, origin) => Stack(
-      children: [
-        Align(
-          alignment: Alignment.bottomCenter,
-          child: FractionallySizedBox(
-            widthFactor: 1,
-            heightFactor:
-                (left ? model.state.leftTrigger : model.state.rightTrigger) /
-                65535,
-            child: ColoredBox(color: _accent.withValues(alpha: .35)),
-          ),
-        ),
-        Center(
-          child: Text(
-            controllerType == ControllerType.ds4
-                ? (left ? 'L2' : 'R2')
-                : (left ? 'LT' : 'RT'),
-            style: const TextStyle(
-              color: _ink,
-              fontWeight: FontWeight.w600,
-              fontSize: 14,
+    builder: (size, active, origin) {
+      final rawValue =
+          left ? model.state.leftTrigger : model.state.rightTrigger;
+      final fillFactor = (rawValue / 65535.0).clamp(0.0, 1.0);
+      final label = controllerType == ControllerType.ds4
+          ? (left ? 'L2' : 'R2')
+          : (left ? 'LT' : 'RT');
+      return Stack(
+        children: [
+          // Dynamic vertical fill bar with soft gradient
+          if (fillFactor > 0)
+            Align(
+              alignment: Alignment.bottomCenter,
+              child: FractionallySizedBox(
+                widthFactor: 1.0,
+                heightFactor: fillFactor,
+                child: Container(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.bottomCenter,
+                      end: Alignment.topCenter,
+                      colors: [
+                        _accent.withValues(alpha: 0.25),
+                        _accent.withValues(alpha: 0.55 + fillFactor * 0.25),
+                      ],
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: _accent.withValues(alpha: 0.40 * fillFactor),
+                        blurRadius: 8,
+                        spreadRadius: 1,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          // Illuminated top border on fill level
+          if (fillFactor > 0.02)
+            Align(
+              alignment: Alignment(0, 1.0 - 2.0 * fillFactor),
+              child: Container(
+                height: 2.0,
+                color: Colors.white.withValues(alpha: 0.85),
+              ),
+            ),
+          // Trigger label
+          Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: fillFactor > 0.5 ? Colors.white : _ink,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                    letterSpacing: 0.5,
+                    shadows: fillFactor > 0.2
+                        ? [
+                            Shadow(
+                              color: _accent.withValues(alpha: 0.7),
+                              blurRadius: 6,
+                            ),
+                          ]
+                        : null,
+                  ),
+                ),
+                if (fillFactor > 0)
+                  Text(
+                    '${(fillFactor * 100).round()}%',
+                    style: TextStyle(
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                      color: Colors.white.withValues(alpha: 0.85),
+                      fontWeight: FontWeight.w600,
+                      fontSize: 9,
+                    ),
+                  ),
+              ],
             ),
           ),
-        ),
-      ],
-    ),
+        ],
+      );
+    },
   );
 }

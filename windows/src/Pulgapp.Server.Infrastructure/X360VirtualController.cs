@@ -128,27 +128,28 @@ public sealed class Ds4VirtualController : VirtualController
         }
     }
 
-    private static DualShock4DPadDirection CreateDpadDirection(Ds4DpadDirection direction)
+    private static readonly DualShock4DPadDirection DpadNorth = DualShock4DPadDirection.North;
+    private static readonly DualShock4DPadDirection DpadNorthEast = DualShock4DPadDirection.Northeast;
+    private static readonly DualShock4DPadDirection DpadEast = DualShock4DPadDirection.East;
+    private static readonly DualShock4DPadDirection DpadSouthEast = DualShock4DPadDirection.Southeast;
+    private static readonly DualShock4DPadDirection DpadSouth = DualShock4DPadDirection.South;
+    private static readonly DualShock4DPadDirection DpadSouthWest = DualShock4DPadDirection.Southwest;
+    private static readonly DualShock4DPadDirection DpadWest = DualShock4DPadDirection.West;
+    private static readonly DualShock4DPadDirection DpadNorthWest = DualShock4DPadDirection.Northwest;
+    private static readonly DualShock4DPadDirection DpadNone = DualShock4DPadDirection.None;
+
+    private static DualShock4DPadDirection CreateDpadDirection(Ds4DpadDirection direction) => direction switch
     {
-        var name = direction switch
-        {
-            Ds4DpadDirection.North => "NorthDPadDirection",
-            Ds4DpadDirection.NorthEast => "NortheastDPadDirection",
-            Ds4DpadDirection.East => "EastDPadDirection",
-            Ds4DpadDirection.SouthEast => "SoutheastDPadDirection",
-            Ds4DpadDirection.South => "SouthDPadDirection",
-            Ds4DpadDirection.SouthWest => "SouthwestDPadDirection",
-            Ds4DpadDirection.West => "WestDPadDirection",
-            Ds4DpadDirection.NorthWest => "NorthwestDPadDirection",
-            _ => "NoneDPadDirection",
-        };
-        var type = typeof(DualShock4DPadDirection).GetNestedType(
-            name,
-            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)
-            ?? throw new InvalidOperationException($"ViGEm client does not expose DS4 D-pad direction '{name}'.");
-        return (DualShock4DPadDirection)(Activator.CreateInstance(type)
-            ?? throw new InvalidOperationException($"Could not create DS4 D-pad direction '{name}'."));
-    }
+        Ds4DpadDirection.North => DpadNorth,
+        Ds4DpadDirection.NorthEast => DpadNorthEast,
+        Ds4DpadDirection.East => DpadEast,
+        Ds4DpadDirection.SouthEast => DpadSouthEast,
+        Ds4DpadDirection.South => DpadSouth,
+        Ds4DpadDirection.SouthWest => DpadSouthWest,
+        Ds4DpadDirection.West => DpadWest,
+        Ds4DpadDirection.NorthWest => DpadNorthWest,
+        _ => DpadNone,
+    };
 }
 
 public sealed class X360VirtualController : VirtualController

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'app_haptics.dart';
 import 'client_preferences.dart';
 import 'controller/profile_manager_page.dart';
 import 'controller/test_pad_page.dart';
@@ -10,6 +11,7 @@ import 'controller_profile.dart';
 import 'controller_connection.dart';
 import 'gamepad_input_model.dart';
 import 'controller/touch_controller.dart';
+import 'protocol.dart';
 import 'qr_pairing.dart';
 import 'qr_scanner_page.dart';
 import 'server_discovery.dart';
@@ -590,32 +592,45 @@ final class _ConnectPageState extends State<ConnectPage> {
     final deadzonePct = (profile.sticks.deadZone * 100).round();
     final sens = profile.sticks.sensitivity.toStringAsFixed(1);
     final triggerMode = profile.sticks.digitalTriggers ? 'Digital' : 'Analog';
+    final isDs4 = profile.controllerType == ControllerType.ds4;
+    final typeColor = isDs4 ? const Color(0xff4e9be8) : const Color(0xff56c271);
 
     return Material(
-      color: colorScheme.surfaceContainerHighest.withAlpha(70),
-      borderRadius: BorderRadius.circular(14),
+      color: const Color(0xff181d26),
+      borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: _connecting ? null : _manageProfiles,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         child: Container(
           padding: EdgeInsets.symmetric(
             horizontal: 14,
             vertical: compact ? 8 : 12,
           ),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: colorScheme.outlineVariant.withAlpha(70),
+              color: const Color(0xff2a3442),
+              width: 1.5,
             ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.35),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
           ),
           child: Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(9),
                 decoration: BoxDecoration(
-                  color: colorScheme.primary.withAlpha(30),
-                  borderRadius: BorderRadius.circular(10),
+                  color: colorScheme.primary.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: colorScheme.primary.withValues(alpha: 0.35),
+                  ),
                 ),
                 child: Icon(
                   Icons.tune_rounded,
@@ -631,7 +646,7 @@ final class _ConnectPageState extends State<ConnectPage> {
                   children: [
                     Wrap(
                       spacing: 6,
-                      runSpacing: 2,
+                      runSpacing: 3,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
@@ -645,13 +660,16 @@ final class _ConnectPageState extends State<ConnectPage> {
                         _buildMiniBadge(
                           profile.controllerType.shortLabel,
                           colorScheme,
+                          textColor: typeColor,
+                          bgColor: typeColor.withValues(alpha: 0.15),
+                          borderColor: typeColor.withValues(alpha: 0.45),
                         ),
                         _buildMiniBadge('DZ: $deadzonePct%', colorScheme),
                         _buildMiniBadge('${sens}x', colorScheme),
                         _buildMiniBadge(triggerMode, colorScheme),
                       ],
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 3),
                     Text(
                       profile.visibleSummary,
                       maxLines: 1,
@@ -676,21 +694,28 @@ final class _ConnectPageState extends State<ConnectPage> {
     );
   }
 
-  Widget _buildMiniBadge(String text, ColorScheme colorScheme) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+  Widget _buildMiniBadge(
+    String text,
+    ColorScheme colorScheme, {
+    Color? textColor,
+    Color? bgColor,
+    Color? borderColor,
+  }) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
     decoration: BoxDecoration(
-      color: colorScheme.surfaceContainerHighest,
-      borderRadius: BorderRadius.circular(4),
+      color: bgColor ?? const Color(0xff12161d),
+      borderRadius: BorderRadius.circular(6),
       border: Border.all(
-        color: colorScheme.outlineVariant.withAlpha(50),
+        color: borderColor ?? colorScheme.outlineVariant.withAlpha(60),
       ),
     ),
     child: Text(
       text,
       style: TextStyle(
         fontSize: 9,
-        color: colorScheme.onSurfaceVariant,
-        fontWeight: FontWeight.w600,
+        color: textColor ?? colorScheme.onSurfaceVariant,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 0.3,
       ),
     ),
   );
@@ -700,29 +725,67 @@ final class _ConnectPageState extends State<ConnectPage> {
     bool landscapeForm,
     bool compact,
   ) {
-    final scanQrBtn = OutlinedButton.icon(
+    final scanQrBtn = FilledButton.tonalIcon(
       onPressed: (_connecting || _discovering) ? null : _scanQr,
-      icon: const Icon(Icons.qr_code_scanner_rounded),
+      icon: const Icon(Icons.qr_code_scanner_rounded, size: 20),
       label: const FittedBox(
         fit: BoxFit.scaleDown,
-        child: Text('SCAN QR'),
+        child: Text(
+          'SCAN QR',
+          style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.0),
+        ),
       ),
-      style: _actionStyle(compact),
+      style: _actionStyle(compact).copyWith(
+        backgroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) return null;
+          return const Color(0xff1b2f27);
+        }),
+        foregroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) return null;
+          return const Color(0xff75e6b0);
+        }),
+        side: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) return null;
+          return const BorderSide(color: Color(0xff75e6b0), width: 1.4);
+        }),
+      ),
     );
 
     final findServerBtn = OutlinedButton.icon(
       onPressed: _discovering ? null : _discover,
-      icon: const Icon(Icons.radar_rounded),
+      icon: _discovering
+          ? SizedBox(
+              width: compact ? 16 : 18,
+              height: compact ? 16 : 18,
+              child: const CircularProgressIndicator(
+                strokeWidth: 2,
+                color: Color(0xff75e6b0),
+              ),
+            )
+          : const Icon(Icons.radar_rounded),
       label: FittedBox(
         fit: BoxFit.scaleDown,
         child: Text(_discovering ? 'SEARCHING…' : 'FIND SERVER'),
       ),
-      style: _actionStyle(compact),
+      style: _actionStyle(compact).copyWith(
+        side: const WidgetStatePropertyAll(
+          BorderSide(color: Color(0xff2a3442), width: 1.2),
+        ),
+      ),
     );
 
     final connectBtn = FilledButton.icon(
       onPressed: _connecting ? null : _connect,
-      icon: const Icon(Icons.link_rounded),
+      icon: _connecting
+          ? SizedBox(
+              width: compact ? 16 : 18,
+              height: compact ? 16 : 18,
+              child: const CircularProgressIndicator(
+                strokeWidth: 2,
+                color: Colors.black,
+              ),
+            )
+          : const Icon(Icons.link_rounded),
       label: FittedBox(
         fit: BoxFit.scaleDown,
         child: Text(_connecting ? 'CONNECTING…' : 'CONNECT'),
@@ -785,7 +848,7 @@ final class _ConnectPageState extends State<ConnectPage> {
       prefixIcon: Icon(icon, color: theme.colorScheme.primary.withAlpha(200)),
       suffixIcon: suffix,
       filled: true,
-      fillColor: theme.colorScheme.surfaceContainerHighest.withAlpha(50),
+      fillColor: const Color(0xff181d26),
       isDense: compact,
       contentPadding: EdgeInsets.symmetric(
         horizontal: 16,
@@ -793,14 +856,16 @@ final class _ConnectPageState extends State<ConnectPage> {
       ),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(
-          color: theme.colorScheme.outlineVariant.withAlpha(80),
+        borderSide: const BorderSide(
+          color: Color(0xff2a3442),
+          width: 1.2,
         ),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(
-          color: theme.colorScheme.outlineVariant.withAlpha(80),
+        borderSide: const BorderSide(
+          color: Color(0xff2a3442),
+          width: 1.2,
         ),
       ),
       focusedBorder: OutlineInputBorder(
@@ -838,6 +903,7 @@ final class _ControllerPageState extends State<ControllerPage>
     with WidgetsBindingObserver {
   final _input = GamepadInputModel();
   StreamSubscription<PulgappConnectionState>? _connectionSubscription;
+  StreamSubscription<RumbleMessage>? _rumbleSubscription;
   PulgappConnectionState _connectionState = PulgappConnectionState.connected;
 
   @override
@@ -845,9 +911,13 @@ final class _ControllerPageState extends State<ControllerPage>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     Wakelock.enable();
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     _input.addListener(_sendInput);
     _connectionSubscription = widget.connection.states.listen((state) {
       if (mounted) setState(() => _connectionState = state);
+    });
+    _rumbleSubscription = widget.connection.rumble.listen((rumble) {
+      AppHaptics.rumble(rumble.lowFrequency, rumble.highFrequency);
     });
   }
 
@@ -856,8 +926,10 @@ final class _ControllerPageState extends State<ControllerPage>
     if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.paused) {
       _input.cancelAll();
+      AppHaptics.rumble(0, 0);
       unawaited(widget.connection.suspend());
     } else if (state == AppLifecycleState.resumed) {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
       unawaited(widget.connection.resume());
     }
   }
@@ -870,7 +942,10 @@ final class _ControllerPageState extends State<ControllerPage>
     _input.removeListener(_sendInput);
     _input.cancelAll();
     _connectionSubscription?.cancel();
+    _rumbleSubscription?.cancel();
+    AppHaptics.rumble(0, 0);
     Wakelock.disable();
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     unawaited(widget.connection.leave());
     super.dispose();
   }
