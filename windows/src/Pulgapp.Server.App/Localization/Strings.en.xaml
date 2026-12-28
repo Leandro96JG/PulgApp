@@ -87,6 +87,8 @@
     <sys:String x:Key="Str_BtnStart">Start Server</sys:String>
     <sys:String x:Key="Str_BtnStop">Stop</sys:String>
     <sys:String x:Key="Str_BtnNewPin">New PIN</sys:String>
+    <sys:String x:Key="Str_BtnSupport">Support</sys:String>
+    <sys:String x:Key="Str_BtnSupportTooltip">Support PadLink on Ko-fi (ko-fi.com/lgprint)</sys:String>
 
     <!-- Couch Mode Overlay -->
     <sys:String x:Key="Str_CouchTitle">COUCH MODE</sys:String>

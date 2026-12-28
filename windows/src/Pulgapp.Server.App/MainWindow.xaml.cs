@@ -27,8 +27,6 @@ namespace Pulgapp.Server.App;
 
 public partial class MainWindow : Window
 {
-    private const string ViGEmBusReleaseUrl = "https://github.com/nefarius/ViGEmBus/releases/tag/v1.22.0";
-    private const string NetworkSettingsUri = "ms-settings:network-status";
     private const int DefaultTcpPort = 26760;
     private const int DefaultUdpPort = 26761;
     private const int DwmwaUseImmersiveDarkMode = 20;
@@ -645,9 +643,11 @@ public partial class MainWindow : Window
         _ = RefreshDashboardAsync();
     }
 
-    private void OpenNetworkSettings_Click(object sender, RoutedEventArgs e) => LaunchSafeUri(NetworkSettingsUri);
+    private void OpenNetworkSettings_Click(object sender, RoutedEventArgs e) => LaunchSafeUri(ExternalLinkGuard.NetworkSettingsUri);
 
-    private void OpenDriverDownload_Click(object sender, RoutedEventArgs e) => LaunchSafeUri(ViGEmBusReleaseUrl);
+    private void OpenDriverDownload_Click(object sender, RoutedEventArgs e) => LaunchSafeUri(ExternalLinkGuard.ViGEmBusReleaseUrl);
+
+    private void OpenSupportLink_Click(object sender, RoutedEventArgs e) => LaunchSafeUri(ExternalLinkGuard.SupportKoFiUrl);
 
     private void RecheckNetwork_Click(object sender, RoutedEventArgs e)
     {
@@ -662,8 +662,7 @@ public partial class MainWindow : Window
 
     private static void LaunchSafeUri(string targetUri)
     {
-        if (!Uri.TryCreate(targetUri, UriKind.Absolute, out var parsed) ||
-            (parsed.Scheme != Uri.UriSchemeHttps && !string.Equals(parsed.Scheme, "ms-settings", StringComparison.OrdinalIgnoreCase)))
+        if (!ExternalLinkGuard.TryValidateAllowedUri(targetUri, out var parsed) || parsed is null)
         {
             return;
         }

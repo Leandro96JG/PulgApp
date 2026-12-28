@@ -10,6 +10,7 @@ import 'controller/test_pad_page.dart';
 import 'controller/touch_controller.dart';
 import 'controller_connection.dart';
 import 'controller_profile.dart';
+import 'external_links.dart';
 import 'gamepad_input_model.dart';
 import 'l10n/app_strings.dart';
 import 'orientation_controller.dart';
@@ -88,10 +89,12 @@ final class ConnectPage extends StatefulWidget {
     super.key,
     required this.preferences,
     this.onLanguageChanged,
+    this.showDonations = kShowDonations,
   });
 
   final ClientPreferences preferences;
   final ValueChanged<String>? onLanguageChanged;
+  final bool showDonations;
 
   @override
   State<ConnectPage> createState() => _ConnectPageState();
@@ -517,6 +520,9 @@ final class _ConnectPageState extends State<ConnectPage> {
               final discoveredList = _discoveredServers.isEmpty
                   ? null
                   : _buildDiscoveredServers(strings);
+              final supportLink = widget.showDonations
+                  ? _buildSupportLink(strings, compact)
+                  : null;
 
               return SingleChildScrollView(
                 keyboardDismissBehavior:
@@ -549,6 +555,7 @@ final class _ConnectPageState extends State<ConnectPage> {
                               pinField: pinField,
                               connectButton: connectButton,
                               errorBanner: errorBanner,
+                              supportLink: supportLink,
                               compact: compact,
                             )
                           : landscapeFields
@@ -563,6 +570,7 @@ final class _ConnectPageState extends State<ConnectPage> {
                               pinField: pinField,
                               connectButton: connectButton,
                               errorBanner: errorBanner,
+                              supportLink: supportLink,
                               compact: compact,
                             )
                           : _buildPortraitLayout(
@@ -576,6 +584,7 @@ final class _ConnectPageState extends State<ConnectPage> {
                               pinField: pinField,
                               connectButton: connectButton,
                               errorBanner: errorBanner,
+                              supportLink: supportLink,
                             ),
                     ),
                   ),
@@ -599,6 +608,7 @@ final class _ConnectPageState extends State<ConnectPage> {
     required Widget pinField,
     required Widget connectButton,
     required Widget? errorBanner,
+    required Widget? supportLink,
   }) => Column(
     mainAxisAlignment: MainAxisAlignment.center,
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -653,6 +663,10 @@ final class _ConnectPageState extends State<ConnectPage> {
       ),
       const SizedBox(height: 14),
       profileCard,
+      if (supportLink != null) ...[
+        const SizedBox(height: 14),
+        supportLink,
+      ],
     ],
   );
 
@@ -667,6 +681,7 @@ final class _ConnectPageState extends State<ConnectPage> {
     required Widget pinField,
     required Widget connectButton,
     required Widget? errorBanner,
+    required Widget? supportLink,
     required bool compact,
   }) => Column(
     mainAxisAlignment: MainAxisAlignment.center,
@@ -702,6 +717,10 @@ final class _ConnectPageState extends State<ConnectPage> {
       connectButton,
       SizedBox(height: compact ? 8 : 12),
       profileCard,
+      if (supportLink != null) ...[
+        SizedBox(height: compact ? 8 : 10),
+        supportLink,
+      ],
     ],
   );
 
@@ -716,6 +735,7 @@ final class _ConnectPageState extends State<ConnectPage> {
     required Widget pinField,
     required Widget connectButton,
     required Widget? errorBanner,
+    required Widget? supportLink,
     required bool compact,
   }) => Column(
     mainAxisAlignment: MainAxisAlignment.center,
@@ -787,7 +807,54 @@ final class _ConnectPageState extends State<ConnectPage> {
           ),
         ],
       ),
+      if (supportLink != null) ...[
+        const SizedBox(height: 16),
+        supportLink,
+      ],
     ],
+  );
+
+  Widget _buildSupportLink(AppStrings strings, bool compact) => Align(
+    alignment: Alignment.center,
+    child: Tooltip(
+      message: strings.supportTooltip,
+      child: InkWell(
+        key: const ValueKey('support-button'),
+        onTap: () => unawaited(ExternalLinks.openSupport()),
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          padding: EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: compact ? 6 : 7,
+          ),
+          decoration: BoxDecoration(
+            color: PadLinkColors.bgSurface,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: PadLinkColors.borderSubtle),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.favorite_outline_rounded,
+                size: 14,
+                color: PadLinkColors.accent,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                strings.supportLabel,
+                style: TextStyle(
+                  fontFamily: PadLinkTypography.uiFontFamily,
+                  fontSize: compact ? 11.5 : 12,
+                  fontWeight: FontWeight.w500,
+                  color: PadLinkColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
   );
 
   Widget _sectionHeader(String text) => Row(

@@ -76,6 +76,10 @@ final class AppStrings {
           ? 'Mando táctil por red local Wi-Fi'
           : 'Touch gamepad over your local Wi-Fi';
   String get testPadTooltip => isSpanish ? 'Prueba sin conexión' : 'Offline Test Pad';
+  String get supportLabel => isSpanish ? 'Apoyar · Ko-fi' : 'Support · Ko-fi';
+  String get supportTooltip => isSpanish
+      ? 'Apoyar PadLink en ko-fi.com/lgprint'
+      : 'Support PadLink on ko-fi.com/lgprint';
   String languageToggleTooltip(AppLanguageMode mode) => isSpanish
       ? 'Idioma: ${mode.chipLabel} (toca para cambiar)'
       : 'Language: ${mode.chipLabel} (tap to cycle)';

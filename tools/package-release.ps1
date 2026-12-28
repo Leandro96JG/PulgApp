@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Packages PadLink v2.0.0 Windows Host (ZIP + WiX v5 MSI) and signed Android APK.
+    Packages PadLink v2.0.1 Windows Host (ZIP + WiX v5 MSI) and signed Android APK.
 .DESCRIPTION
     Builds the self-contained Windows x64 WPF host, compresses the portable ZIP,
     builds the WiX v5 MSI installer with Private/LocalSubnet firewall rules,
@@ -23,7 +23,7 @@ $BuildDir = Join-Path $RepoRoot "build"
 $WinPublishDir = [System.IO.Path]::GetFullPath((Join-Path $BuildDir "windows-publish")).TrimEnd('\')
 
 Write-Host "========================================" -ForegroundColor Cyan
-Write-Host " PadLink v2.0.0 Release Packaging Tool" -ForegroundColor Cyan
+Write-Host " PadLink v2.0.1 Release Packaging Tool" -ForegroundColor Cyan
 Write-Host "========================================" -ForegroundColor Cyan
 Write-Host "Repository root: $RepoRoot"
 Write-Host "Output directory: $ReleaseDir"

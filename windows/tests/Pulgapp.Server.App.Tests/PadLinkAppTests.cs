@@ -159,6 +159,36 @@ public sealed class PadLinkAppTests
             NetworkProfileClassifier.ClassifyCategories([NetworkProfileClassifier.NlmCategoryDomainAuthenticated, NetworkProfileClassifier.NlmCategoryPublic]));
     }
 
+    [Theory]
+    [InlineData(ExternalLinkGuard.ViGEmBusReleaseUrl)]
+    [InlineData(ExternalLinkGuard.NetworkSettingsUri)]
+    [InlineData(ExternalLinkGuard.SupportKoFiUrl)]
+    public void ExternalLinkGuard_AllowsExactAllowlistedUris(string uri)
+    {
+        Assert.True(ExternalLinkGuard.TryValidateAllowedUri(uri, out var validated));
+        Assert.NotNull(validated);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("http://ko-fi.com/lgprint")]
+    [InlineData("https://ko-fi.com/otheruser")]
+    [InlineData("https://ko-fi.com/lgprint?redirect=evil")]
+    [InlineData("https://ko-fi.com.evil.com/lgprint")]
+    [InlineData("https://user:pass@ko-fi.com/lgprint")]
+    [InlineData("https://evil.example/")]
+    [InlineData("file:///C:/Windows/System32/cmd.exe")]
+    [InlineData("cmd.exe")]
+    [InlineData("javascript:alert(1)")]
+    [InlineData("ms-settings:windowsupdate")]
+    public void ExternalLinkGuard_RejectsUnlistedOrUnsafeUris(string? uri)
+    {
+        Assert.False(ExternalLinkGuard.TryValidateAllowedUri(uri, out var validated));
+        Assert.Null(validated);
+    }
+
     private static string CreateTempDirectory()
     {
         var path = Path.Combine(Path.GetTempPath(), $"padlink-app-tests-{Guid.NewGuid():N}");

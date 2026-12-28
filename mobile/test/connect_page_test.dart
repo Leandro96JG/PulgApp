@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pulgapp_mobile/client_preferences.dart';
 import 'package:pulgapp_mobile/controller_profile.dart';
+import 'package:pulgapp_mobile/external_links.dart';
 import 'package:pulgapp_mobile/main.dart';
 
 Future<ClientPreferences> _loadPreferences(
@@ -277,6 +278,77 @@ void main() {
     await tester.pump();
     expect(find.text('AUTO'), findsOneWidget);
     expect(storage['app-language'], 'auto');
+  });
+
+  testWidgets(
+    'discreet support button opens Ko-fi via zero-arg native channel',
+    (tester) async {
+      final calls = <MethodCall>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('pulgapp/links'),
+        (call) async {
+          calls.add(call);
+          return true;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('pulgapp/links'),
+          null,
+        ),
+      );
+
+      await _showConnectPage(
+        tester,
+        size: const Size(390, 844),
+        values: {'app-language': 'es'},
+      );
+
+      final supportFinder = find.byKey(const ValueKey('support-button'));
+      expect(supportFinder, findsOneWidget);
+      expect(find.text('Apoyar · Ko-fi'), findsOneWidget);
+
+      await tester.ensureVisible(supportFinder);
+      await tester.tap(supportFinder);
+      await tester.pump();
+
+      expect(calls, hasLength(1));
+      expect(calls.single.method, 'openSupport');
+      expect(calls.single.arguments, isNull);
+    },
+  );
+
+  testWidgets('support button is hidden when showDonations is false', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final preferences = await _loadPreferences(tester);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ConnectPage(preferences: preferences, showDonations: false),
+      ),
+    );
+
+    expect(find.byKey(const ValueKey('support-button')), findsNothing);
+  });
+
+  test('ExternalLinks.openSupport handles channel failure gracefully', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+      const MethodChannel('pulgapp/links'),
+      (call) async => throw PlatformException(code: 'unavailable'),
+    );
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(const MethodChannel('pulgapp/links'), null),
+    );
+
+    expect(await ExternalLinks.openSupport(), isFalse);
   });
 }
 

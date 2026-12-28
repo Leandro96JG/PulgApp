@@ -1,5 +1,8 @@
 package app.padlink.controller
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.net.wifi.WifiManager
 import android.view.WindowManager
@@ -8,6 +11,11 @@ import io.flutter.plugin.common.MethodChannel
 import kotlin.math.max
 
 class MainActivity : FlutterActivity() {
+    companion object {
+        // Hardcoded destination so Dart cannot inject arbitrary intents or URLs.
+        private const val SUPPORT_KOFI_URL = "https://ko-fi.com/lgprint"
+    }
+
     private var multicastLock: WifiManager.MulticastLock? = null
     private var vibrator: android.os.Vibrator? = null
 
@@ -114,6 +122,26 @@ class MainActivity : FlutterActivity() {
                     "cancel" -> {
                         activeVibrator.cancel()
                         result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        MethodChannel(flutterEngine!!.dartExecutor.binaryMessenger, "pulgapp/links")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "openSupport" -> {
+                        try {
+                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(SUPPORT_KOFI_URL)).apply {
+                                addCategory(Intent.CATEGORY_BROWSABLE)
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            startActivity(intent)
+                            result.success(true)
+                        } catch (_: ActivityNotFoundException) {
+                            result.success(false)
+                        } catch (_: Exception) {
+                            result.success(false)
+                        }
                     }
                     else -> result.notImplemented()
                 }
