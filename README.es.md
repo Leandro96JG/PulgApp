@@ -31,6 +31,9 @@
 > [!IMPORTANT]
 > Instala **[ViGEmBus v1.22.0](https://github.com/nefarius/ViGEmBus/releases/tag/v1.22.0)** en Windows antes de iniciar PadLink. Es obligatorio para crear mandos virtuales Xbox 360 y DualShock 4.
 
+> [!NOTE]
+> **Windows SmartScreen:** Al ser software libre sin certificado pago de firma de código, Windows puede mostrar *"Windows protegió su PC"*. Haz clic en **Más información → Ejecutar de todas formas**. Todos los binarios se compilan públicamente en [GitHub Actions](https://github.com/Leandro96JG/PulgApp/actions/workflows/release.yml).
+
 ---
 
 ## Inicio Rápido

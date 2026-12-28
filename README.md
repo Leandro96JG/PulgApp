@@ -31,6 +31,9 @@
 > [!IMPORTANT]
 > Install **[ViGEmBus v1.22.0](https://github.com/nefarius/ViGEmBus/releases/tag/v1.22.0)** on Windows before starting PadLink. It is required to expose virtual Xbox 360 and DualShock 4 controllers.
 
+> [!NOTE]
+> **Windows SmartScreen:** Because PadLink is free open-source software without a paid code-signing certificate, Windows may show *"Windows protected your PC"*. Click **More info → Run anyway**. All release binaries are built publicly via [GitHub Actions](https://github.com/Leandro96JG/PulgApp/actions/workflows/release.yml).
+
 ---
 
 ## Quick Start
