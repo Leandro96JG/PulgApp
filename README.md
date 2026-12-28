@@ -13,6 +13,7 @@
 [![Release](https://img.shields.io/github/v/release/Leandro96JG/PulgApp?include_prereleases&style=flat-square&logo=github&color=F47B20)](https://github.com/Leandro96JG/PulgApp/releases)
 [![Platforms](https://img.shields.io/badge/Platforms-Windows%2010%2F11%20x64%20%7C%20Android%208%2B-181715?style=flat-square)](https://github.com/Leandro96JG/PulgApp/releases/latest)
 [![License](https://img.shields.io/badge/License-MIT-A6A095?style=flat-square)](LICENSE)
+[![Ko-fi](https://img.shields.io/badge/Support-Ko--fi-F47B20?style=flat-square&logo=ko-fi&logoColor=white)](https://ko-fi.com/lgprint)
 
 </div>
 
