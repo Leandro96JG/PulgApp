@@ -174,6 +174,14 @@ final class ControllerButtonMapping {
     return changes.isEmpty ? 'Default button mapping' : changes.join('  ·  ');
   }
 
+  String localizedSummary(
+    ControllerType type, {
+    required String defaultLabel,
+  }) {
+    final changes = visibleChanges(type).toList();
+    return changes.isEmpty ? defaultLabel : changes.join('  ·  ');
+  }
+
   Map<String, Object> toJson() => Map<String, Object>.from(assignments);
 
   static ControllerButtonMapping? tryParse(Object? value) {

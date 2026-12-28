@@ -2,15 +2,17 @@
 
 ## Current State
 
-- The Windows solution is bootstrapped under `windows/` with ten projects and one NuGet lockfile per project. P1 protocol codecs are implemented; the Flutter application is not yet bootstrapped.
+- PadLink v2.0.0 is implemented across the Windows WPF host (`PadLink.exe`, `windows/src/Pulgapp.Server.App`) and the Flutter Android client (`app.padlink.controller`, `mobile/`), with 11 projects in `windows/Pulgapp.sln` (including `Pulgapp.Server.App.Tests`) and one NuGet lockfile per project.
+- Internal naming boundary: `windows/Pulgapp.sln`, `.csproj` filenames, `Pulgapp.Server.*` C# namespaces, and the `PULG` UDP v1 wire magic bytes remain unchanged. User-facing brand is **PadLink** (`2.0.0`), QR primary scheme is `padlink://` (accepting legacy `pulgapp://`), and mDNS service type is `_padlink._tcp` / `_padlink._tcp.local`.
 - Do not guess build or verification commands. Derive commands from manifests/scripts and keep the exact focused and full verification commands below current.
-- Treat this file as the bootstrap contract only. Once created, `protocol/protocol-v1.md` and its binary fixtures are the canonical protocol source.
+- Treat this file as the bootstrap contract only. `protocol/protocol-v1.md` and its binary fixtures are the canonical protocol source.
 
 ## Windows Verification Commands
 
 Run these commands from the repository root:
 
 ```powershell
+dotnet restore windows/Pulgapp.sln --locked-mode
 dotnet restore windows/Pulgapp.sln --force-evaluate
 dotnet build windows/Pulgapp.sln --configuration Release --no-restore -p:Platform=x64
 dotnet test windows/tests/Pulgapp.Server.Protocol.Tests/Pulgapp.Server.Protocol.Tests.csproj --configuration Release --no-build -p:Platform=x64 --filter "FullyQualifiedName~UdpInputDecoderTests"
@@ -21,9 +23,16 @@ dotnet test windows/tests/Pulgapp.Server.Infrastructure.Tests/Pulgapp.Server.Inf
 dotnet test windows/tests/Pulgapp.Server.Infrastructure.Tests/Pulgapp.Server.Infrastructure.Tests.csproj --configuration Release --no-build -p:Platform=x64
 dotnet test windows/tests/Pulgapp.Server.IntegrationTests/Pulgapp.Server.IntegrationTests.csproj --configuration Release --no-build -p:Platform=x64 --filter "FullyQualifiedName~PulgappServerTests"
 dotnet test windows/tests/Pulgapp.Server.IntegrationTests/Pulgapp.Server.IntegrationTests.csproj --configuration Release --no-build -p:Platform=x64
+dotnet test windows/tests/Pulgapp.Server.App.Tests/Pulgapp.Server.App.Tests.csproj --configuration Release --no-build -p:Platform=x64
 dotnet run --project windows/tools/Pulgapp.LoadGenerator/Pulgapp.LoadGenerator.csproj --configuration Release --no-build -p:Platform=x64 -- --clients 5 --rate-hz 120 --duration-seconds 10 --loss-every 7 --duplicate-every 5 --reorder-every 9
 dotnet run --project windows/tools/Pulgapp.LoadGenerator/Pulgapp.LoadGenerator.csproj --configuration Release --no-build -p:Platform=x64 -- --clients 4 --rate-hz 120 --duration-seconds 7200 --loss-every 7 --duplicate-every 5 --reorder-every 9
 dotnet test windows/Pulgapp.sln --configuration Release --no-build -p:Platform=x64
+```
+
+Release packaging (produces `release/PadLink-Portable-win-x64.zip`, `release/PadLink-Setup-win-x64.msi`, and `release/PadLink-Android.apk`; uses WiX v5 `5.0.2` from `.config/dotnet-tools.json` and fails loudly if Android release signing is missing unless `-DebugApk` is supplied):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/package-release.ps1
 ```
 
 Run these Dart/Flutter client commands from `mobile/`:
@@ -35,6 +44,7 @@ flutter analyze --no-pub
 flutter test test/controller_layout_test.dart --no-pub
 flutter test --no-pub
 flutter build apk --debug --no-pub
+flutter build apk --release --no-pub
 ```
 
 `dotnet run --project windows/tools/Pulgapp.DriverDiagnostics/Pulgapp.DriverDiagnostics.csproj --configuration Release -p:Platform=x64` is hardware-only and must not run in normal driver-free CI. Do not add `--no-build` for manual diagnostics because it can reuse an outdated target executable.

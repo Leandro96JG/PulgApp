@@ -2,19 +2,15 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../app_haptics.dart';
+import '../controller_profile.dart';
 import '../gamepad_input_model.dart';
 import '../gamepad_state.dart';
-import '../controller_profile.dart';
-import '../app_haptics.dart';
+import '../l10n/app_strings.dart';
+import '../theme/padlink_theme.dart';
 
-const _surface = Color(0xff101419);
-const _control = Color(0xff252c34);
-const _outline = Color(0xff46515e);
-const _ink = Color(0xffe8eef4);
-const _accent = Color(0xff91bdd8);
-
-/// Touch-first layout. Every control owns a disjoint rectangular hit area.
-/// Networking and canonical input remain outside this widget.
+/// Touch-first hardware controller chassis. Every control owns a disjoint
+/// rectangular hit area with >= 8px gutters. Networking remains outside.
 class TouchController extends StatefulWidget {
   const TouchController({
     super.key,
@@ -25,7 +21,14 @@ class TouchController extends StatefulWidget {
     this.buttonMapping = ControllerButtonMapping.identity,
     this.layoutSettings = ControllerLayoutSettings.defaults,
     this.enabled = true,
+    this.statusLedColor,
+    this.profileLabel,
+    this.onExit,
+    this.exitTooltip,
+    this.exitKey,
+    this.exitText,
   });
+
   final GamepadInputModel model;
   final String status;
   final bool enabled;
@@ -33,6 +36,12 @@ class TouchController extends StatefulWidget {
   final ControllerStickSettings stickSettings;
   final ControllerButtonMapping buttonMapping;
   final ControllerLayoutSettings layoutSettings;
+  final Color? statusLedColor;
+  final String? profileLabel;
+  final VoidCallback? onExit;
+  final String? exitTooltip;
+  final Key? exitKey;
+  final String? exitText;
 
   @override
   State<TouchController> createState() => _TouchControllerState();
@@ -72,7 +81,24 @@ class _TouchControllerState extends State<TouchController>
     super.dispose();
   }
 
-  Widget _button(String slot, {Color color = _ink}) {
+  Color _faceAccentColor(String slot) => switch (widget.controllerType) {
+    ControllerType.x360 => switch (slot) {
+      'A' => PadLinkColors.ledX360,
+      'B' => PadLinkColors.ledDanger,
+      'X' => PadLinkColors.ledDs4,
+      'Y' => PadLinkColors.ledWarning,
+      _ => PadLinkColors.textPrimary,
+    },
+    ControllerType.ds4 => switch (slot) {
+      'A' => PadLinkColors.ledDs4,
+      'B' => PadLinkColors.ledDanger,
+      'X' => const Color(0xFFD68BB8),
+      'Y' => PadLinkColors.ledX360,
+      _ => PadLinkColors.textPrimary,
+    },
+  };
+
+  Widget _button(String slot, {Color? accentColor, bool isFace = false}) {
     final action = widget.buttonMapping.actionFor(slot);
     final posLabel = widget.controllerType.slotLabel(slot);
     final actLabel = widget.controllerType.actionLabel(action.id);
@@ -80,9 +106,12 @@ class _TouchControllerState extends State<TouchController>
       controlId: slot,
       positionLabel: posLabel,
       label: actLabel,
+      actionId: action.id,
+      controllerType: widget.controllerType,
       bit: action.bit,
       model: widget.model,
-      color: color,
+      accentColor: accentColor ?? PadLinkColors.accent,
+      isFace: isFace,
     );
   }
 
@@ -107,18 +136,16 @@ class _TouchControllerState extends State<TouchController>
               Expanded(
                 child: _button(
                   'X',
-                  color: widget.controllerType == ControllerType.ds4
-                      ? const Color(0xffd173ac)
-                      : const Color(0xff71b7f3),
+                  accentColor: _faceAccentColor('X'),
+                  isFace: true,
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: _button(
                   'Y',
-                  color: widget.controllerType == ControllerType.ds4
-                      ? const Color(0xff62c073)
-                      : const Color(0xffe7c64d),
+                  accentColor: _faceAccentColor('Y'),
+                  isFace: true,
                 ),
               ),
             ],
@@ -132,18 +159,16 @@ class _TouchControllerState extends State<TouchController>
               Expanded(
                 child: _button(
                   'A',
-                  color: widget.controllerType == ControllerType.ds4
-                      ? const Color(0xff5b9bd5)
-                      : const Color(0xff7cda96),
+                  accentColor: _faceAccentColor('A'),
+                  isFace: true,
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: _button(
                   'B',
-                  color: widget.controllerType == ControllerType.ds4
-                      ? const Color(0xffe06c75)
-                      : const Color(0xfff08790),
+                  accentColor: _faceAccentColor('B'),
+                  isFace: true,
                 ),
               ),
             ],
@@ -154,17 +179,29 @@ class _TouchControllerState extends State<TouchController>
     _ => const SizedBox.shrink(),
   };
 
+  Color _effectiveLedColor() {
+    if (widget.statusLedColor != null) return widget.statusLedColor!;
+    final isUnavailable =
+        !widget.enabled || widget.status.toLowerCase().contains('unavailable');
+    if (isUnavailable) return PadLinkColors.ledWarning;
+    return widget.controllerType == ControllerType.ds4
+        ? PadLinkColors.ledDs4
+        : PadLinkColors.ledX360;
+  }
+
   @override
-  Widget build(BuildContext context) => ColoredBox(
-    color: _surface,
-    child: Padding(
-      padding: const EdgeInsets.all(8),
-      child: LayoutBuilder(
-        builder: (context, bounds) {
-          final band = (bounds.maxHeight * .18).clamp(48.0, 60.0);
-          return IgnorePointer(
-            ignoring: !widget.enabled,
-            child: AnimatedBuilder(
+  Widget build(BuildContext context) {
+    final ledColor = _effectiveLedColor();
+    return ColoredBox(
+      color: PadLinkColors.bgBase,
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: LayoutBuilder(
+          builder: (context, bounds) {
+            final band = (bounds.maxHeight * .18).clamp(48.0, 60.0);
+            final showProfilePill =
+                widget.profileLabel != null && bounds.maxWidth >= 780;
+            return AnimatedBuilder(
               animation: widget.model,
               builder: (context, _) => Column(
                 key: ValueKey(_gestureEpoch),
@@ -174,124 +211,58 @@ class _TouchControllerState extends State<TouchController>
                     child: Row(
                       children: [
                         Expanded(
-                          child: _Trigger(
-                            left: true,
-                            model: widget.model,
-                            digital: widget.stickSettings.digitalTriggers,
-                            controllerType: widget.controllerType,
+                          child: IgnorePointer(
+                            ignoring: !widget.enabled,
+                            child: _Trigger(
+                              left: true,
+                              model: widget.model,
+                              digital: widget.stickSettings.digitalTriggers,
+                              controllerType: widget.controllerType,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 8),
-                        Expanded(child: _button('LB')),
+                        Expanded(
+                          child: IgnorePointer(
+                            ignoring: !widget.enabled,
+                            child: _button('LB'),
+                          ),
+                        ),
                         Expanded(
                           flex: 2,
-                          child: IgnorePointer(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                              ),
-                              child: Center(
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xff141a22)
-                                        .withValues(alpha: 0.90),
-                                    borderRadius: BorderRadius.circular(20),
-                                    border: Border.all(
-                                      color: (widget.enabled &&
-                                              !widget.status
-                                                  .toLowerCase()
-                                                  .contains('unavailable'))
-                                          ? const Color(0xff61d6a3)
-                                              .withValues(alpha: 0.35)
-                                          : const Color(0xffffb454)
-                                              .withValues(alpha: 0.45),
-                                      width: 1.0,
-                                    ),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Colors.black.withValues(
-                                          alpha: 0.35,
-                                        ),
-                                        blurRadius: 6,
-                                        offset: const Offset(0, 2),
-                                      ),
-                                    ],
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Container(
-                                        width: 7,
-                                        height: 7,
-                                        decoration: BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          color: (widget.enabled &&
-                                                  !widget.status
-                                                      .toLowerCase()
-                                                      .contains('unavailable'))
-                                              ? const Color(0xff61d6a3)
-                                              : const Color(0xffffb454),
-                                          boxShadow: [
-                                            BoxShadow(
-                                              color: ((widget.enabled &&
-                                                          !widget.status
-                                                              .toLowerCase()
-                                                              .contains(
-                                                                'unavailable',
-                                                              ))
-                                                      ? const Color(0xff61d6a3)
-                                                      : const Color(0xffffb454))
-                                                  .withValues(alpha: 0.6),
-                                              blurRadius: 6,
-                                              spreadRadius: 1,
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      const SizedBox(width: 7),
-                                      Flexible(
-                                        child: Text(
-                                          widget.status,
-                                          textAlign: TextAlign.center,
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontFeatures: const [
-                                              FontFeature.tabularFigures(),
-                                            ],
-                                            fontSize: 11,
-                                            letterSpacing: 0.4,
-                                            fontWeight: FontWeight.w600,
-                                            color: (widget.enabled &&
-                                                    !widget.status
-                                                        .toLowerCase()
-                                                        .contains(
-                                                          'unavailable',
-                                                        ))
-                                                ? _accent
-                                                : const Color(0xffffb454),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            child: Center(
+                              child: _HudCapsule(
+                                status: widget.status,
+                                ledColor: ledColor,
+                                profileLabel: showProfilePill
+                                    ? widget.profileLabel
+                                    : null,
+                                onExit: widget.onExit,
+                                exitTooltip: widget.exitTooltip,
+                                exitKey: widget.exitKey,
+                                exitText: widget.exitText,
                               ),
                             ),
                           ),
                         ),
-                        Expanded(child: _button('RB')),
+                        Expanded(
+                          child: IgnorePointer(
+                            ignoring: !widget.enabled,
+                            child: _button('RB'),
+                          ),
+                        ),
                         const SizedBox(width: 8),
                         Expanded(
-                          child: _Trigger(
-                            left: false,
-                            model: widget.model,
-                            digital: widget.stickSettings.digitalTriggers,
-                            controllerType: widget.controllerType,
+                          child: IgnorePointer(
+                            ignoring: !widget.enabled,
+                            child: _Trigger(
+                              left: false,
+                              model: widget.model,
+                              digital: widget.stickSettings.digitalTriggers,
+                              controllerType: widget.controllerType,
+                            ),
                           ),
                         ),
                       ],
@@ -299,53 +270,209 @@ class _TouchControllerState extends State<TouchController>
                   ),
                   const SizedBox(height: 8),
                   Expanded(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (
-                          var index = 0;
-                          index < widget.layoutSettings.order.length;
-                          index++
-                        ) ...[
-                          if (index != 0) const SizedBox(width: 8),
-                          Expanded(
-                            flex: widget.layoutSettings.widthFor(
-                              widget.layoutSettings.order[index],
+                    child: IgnorePointer(
+                      ignoring: !widget.enabled,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (
+                            var index = 0;
+                            index < widget.layoutSettings.order.length;
+                            index++
+                          ) ...[
+                            if (index != 0) const SizedBox(width: 8),
+                            Expanded(
+                              flex: widget.layoutSettings.widthFor(
+                                widget.layoutSettings.order[index],
+                              ),
+                              child: _mainZone(
+                                widget.layoutSettings.order[index],
+                              ),
                             ),
-                            child: _mainZone(
-                              widget.layoutSettings.order[index],
-                            ),
-                          ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: 8),
                   SizedBox(
                     height: 48,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(child: _button('L3')),
-                        const SizedBox(width: 8),
-                        Expanded(child: _button('Back')),
-                        const SizedBox(width: 8),
-                        Expanded(child: _button('Guide')),
-                        const SizedBox(width: 8),
-                        Expanded(child: _button('Start')),
-                        const SizedBox(width: 8),
-                        Expanded(child: _button('R3')),
-                      ],
+                    child: IgnorePointer(
+                      ignoring: !widget.enabled,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(child: _button('L3')),
+                          const SizedBox(width: 8),
+                          Expanded(child: _button('Back')),
+                          const SizedBox(width: 8),
+                          Expanded(child: _button('Guide')),
+                          const SizedBox(width: 8),
+                          Expanded(child: _button('Start')),
+                          const SizedBox(width: 8),
+                          Expanded(child: _button('R3')),
+                        ],
+                      ),
                     ),
                   ),
                 ],
               ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _HudCapsule extends StatelessWidget {
+  const _HudCapsule({
+    required this.status,
+    required this.ledColor,
+    this.profileLabel,
+    this.onExit,
+    this.exitTooltip,
+    this.exitKey,
+    this.exitText,
+  });
+
+  final String status;
+  final Color ledColor;
+  final String? profileLabel;
+  final VoidCallback? onExit;
+  final String? exitTooltip;
+  final Key? exitKey;
+  final String? exitText;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppStringsScope.of(context);
+    final clampedMedia = MediaQuery.of(context).copyWith(
+      textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.25),
+    );
+    return MediaQuery(
+      data: clampedMedia,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final tightHeight = constraints.maxHeight < 48;
+          return Container(
+            padding: EdgeInsets.symmetric(
+              horizontal: onExit != null ? 7 : 10,
+              vertical: tightHeight ? 2 : 4,
+            ),
+            decoration: BoxDecoration(
+              color: PadLinkColors.bgRecessed,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: PadLinkColors.borderSubtle),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                HardwareLedDot(color: ledColor, size: 7),
+                const SizedBox(width: 6),
+                Flexible(
+                  flex: 3,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Text(
+                          status,
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: PadLinkTypography.mono(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: PadLinkColors.textPrimary,
+                            letterSpacing: 0.3,
+                            height: 1.15,
+                          ),
+                        ),
+                        if (profileLabel != null && !tightHeight)
+                          Text(
+                            profileLabel!.toUpperCase(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: PadLinkTypography.mono(
+                              fontSize: 8.5,
+                              color: PadLinkColors.textMuted,
+                              letterSpacing: 0.6,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (onExit != null) ...[
+                  const SizedBox(width: 6),
+                  Flexible(
+                    flex: exitText != null ? 2 : 0,
+                    fit: FlexFit.loose,
+                    child: Tooltip(
+                      message: exitTooltip ?? strings.disconnectTooltip,
+                      child: Material(
+                        color: PadLinkColors.bgElevated,
+                        borderRadius: BorderRadius.circular(6),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          key: exitKey ?? const ValueKey('hud-disconnect'),
+                          onTap: onExit,
+                          child: Container(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: exitText != null ? 6 : 6,
+                              vertical: tightHeight ? 3 : 5,
+                            ),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: PadLinkColors.borderStrong,
+                              ),
+                            ),
+                            child: exitText != null
+                                ? FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(
+                                          Icons.arrow_back_rounded,
+                                          size: 12,
+                                          color: PadLinkColors.accentHover,
+                                        ),
+                                        const SizedBox(width: 3),
+                                        Text(
+                                          exitText!,
+                                          maxLines: 1,
+                                          style: PadLinkTypography.mono(
+                                            fontSize: 9.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: PadLinkColors.accentHover,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  )
+                                : const Icon(
+                                    Icons.power_settings_new_rounded,
+                                    size: 14,
+                                    color: PadLinkColors.ledDanger,
+                                  ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ),
           );
         },
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _TouchButton extends StatelessWidget {
@@ -353,25 +480,49 @@ class _TouchButton extends StatelessWidget {
     required this.controlId,
     required this.positionLabel,
     required this.label,
+    required this.actionId,
+    required this.controllerType,
     required this.bit,
     required this.model,
-    required this.color,
+    required this.accentColor,
+    required this.isFace,
   });
+
   final String controlId;
   final String positionLabel;
   final String label;
+  final String actionId;
+  final ControllerType controllerType;
   final int bit;
   final GamepadInputModel model;
-  final Color color;
+  final Color accentColor;
+  final bool isFace;
+
+  bool get _hasDs4GeometricSymbol =>
+      controllerType == ControllerType.ds4 &&
+      const {'a', 'b', 'x', 'y'}.contains(actionId);
 
   @override
   Widget build(BuildContext context) {
+    final strings = AppStringsScope.of(context);
     final pressed = model.state.buttons & bit != 0;
     final remapped = positionLabel.toLowerCase() != label.toLowerCase();
+    final keycapBg = pressed
+        ? (isFace ? accentColor : PadLinkColors.accent)
+        : PadLinkColors.bgElevated;
+    final keycapBorder = pressed
+        ? PadLinkColors.textPrimary
+        : (isFace
+              ? accentColor.withValues(alpha: 0.45)
+              : PadLinkColors.borderStrong);
+    final fgColor = pressed
+        ? PadLinkColors.bgRecessed
+        : (isFace ? accentColor : PadLinkColors.textPrimary);
+
     return Semantics(
-      label: '$label button',
+      label: strings.buttonSemanticLabel(label),
       button: true,
-      value: pressed ? 'pressed' : 'released',
+      value: strings.pressedSemanticValue(pressed),
       child: Listener(
         key: ValueKey('control-$controlId'),
         behavior: HitTestBehavior.opaque,
@@ -384,60 +535,27 @@ class _TouchButton extends StatelessWidget {
         child: AnimatedContainer(
           duration: MediaQuery.disableAnimationsOf(context)
               ? Duration.zero
-              : const Duration(milliseconds: 70),
+              : const Duration(milliseconds: 90),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: pressed
-                  ? [
-                      color.withValues(alpha: 0.95),
-                      color.withValues(alpha: 0.75),
-                    ]
-                  : [
-                      const Color(0xff2a323d),
-                      const Color(0xff1a2027),
-                    ],
-            ),
-            border: Border.all(
-              color: pressed
-                  ? Colors.white.withValues(alpha: 0.95)
-                  : color.withValues(alpha: 0.45),
-              width: pressed ? 2.0 : 1.5,
-            ),
-            borderRadius: BorderRadius.circular(16),
+            color: keycapBg,
+            border: Border.all(color: keycapBorder, width: pressed ? 1.8 : 1.0),
+            borderRadius: BorderRadius.circular(10),
             boxShadow: pressed
-                ? [
+                ? null
+                : const [
                     BoxShadow(
-                      color: color.withValues(alpha: 0.65),
-                      blurRadius: 12,
-                      spreadRadius: 1,
-                    ),
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.5),
-                      blurRadius: 3,
-                      offset: const Offset(0, 2),
-                    ),
-                  ]
-                : [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.5),
-                      blurRadius: 4,
-                      offset: const Offset(0, 3),
-                    ),
-                    BoxShadow(
-                      color: Colors.white.withValues(alpha: 0.06),
-                      blurRadius: 1,
-                      offset: const Offset(0, -1),
+                      color: PadLinkColors.bgRecessed,
+                      offset: Offset(0, 2),
+                      blurRadius: 0,
                     ),
                   ],
           ),
           child: AnimatedScale(
-            scale: pressed ? 0.95 : 1.0,
+            scale: pressed ? 0.96 : 1.0,
             duration: MediaQuery.disableAnimationsOf(context)
                 ? Duration.zero
-                : const Duration(milliseconds: 60),
+                : const Duration(milliseconds: 70),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
               child: FittedBox(
@@ -445,33 +563,42 @@ class _TouchButton extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      label,
-                      maxLines: 1,
-                      style: TextStyle(
-                        color: pressed ? _surface : color,
-                        fontSize: label.length == 1 ? 26 : 14,
-                        fontWeight: FontWeight.w700,
-                        shadows: pressed
-                            ? null
-                            : [
-                                Shadow(
-                                  color: color.withValues(alpha: 0.4),
-                                  blurRadius: 6,
-                                ),
-                              ],
-                      ),
-                    ),
-                    if (remapped)
+                    if (_hasDs4GeometricSymbol)
+                      _Ds4Symbol(
+                        key: ValueKey('ds4-symbol-$actionId'),
+                        actionId: actionId,
+                        color: fgColor,
+                        size: 26,
+                      )
+                    else
                       Text(
-                        '$positionLabel → $label',
+                        label,
                         maxLines: 1,
-                        style: TextStyle(
-                          color: (pressed ? _surface : color).withValues(
-                            alpha: .85,
+                        style: label.length == 1
+                            ? TextStyle(
+                                fontFamily: PadLinkTypography.uiFontFamily,
+                                color: fgColor,
+                                fontSize: 24,
+                                fontWeight: FontWeight.w700,
+                              )
+                            : PadLinkTypography.mono(
+                                color: fgColor,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 0.6,
+                              ),
+                      ),
+                    if (remapped)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 1),
+                        child: Text(
+                          '$positionLabel → $label',
+                          maxLines: 1,
+                          style: PadLinkTypography.mono(
+                            color: fgColor.withValues(alpha: 0.85),
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w600,
                           ),
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
                         ),
                       ),
                   ],
@@ -485,6 +612,73 @@ class _TouchButton extends StatelessWidget {
   }
 }
 
+class _Ds4Symbol extends StatelessWidget {
+  const _Ds4Symbol({
+    super.key,
+    required this.actionId,
+    required this.color,
+    required this.size,
+  });
+
+  final String actionId;
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: size,
+    height: size,
+    child: CustomPaint(
+      painter: _Ds4SymbolPainter(actionId: actionId, color: color),
+    ),
+  );
+}
+
+class _Ds4SymbolPainter extends CustomPainter {
+  const _Ds4SymbolPainter({required this.actionId, required this.color});
+
+  final String actionId;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final stroke = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.8
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    final pad = size.shortestSide * 0.16;
+    final left = pad;
+    final top = pad;
+    final right = size.width - pad;
+    final bottom = size.height - pad;
+    final center = Offset(size.width / 2, size.height / 2);
+
+    switch (actionId) {
+      case 'a': // Cross
+        canvas.drawLine(Offset(left, top), Offset(right, bottom), stroke);
+        canvas.drawLine(Offset(right, top), Offset(left, bottom), stroke);
+      case 'b': // Circle
+        canvas.drawCircle(center, (right - left) / 2, stroke);
+      case 'x': // Square
+        canvas.drawRect(Rect.fromLTRB(left, top, right, bottom), stroke);
+      case 'y': // Triangle
+        final path = Path()
+          ..moveTo(center.dx, top)
+          ..lineTo(right, bottom)
+          ..lineTo(left, bottom)
+          ..close();
+        canvas.drawPath(path, stroke);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Ds4SymbolPainter oldDelegate) =>
+      oldDelegate.actionId != actionId || oldDelegate.color != color;
+}
+
 /// One owner per analog/slide surface; another finger cannot steal its origin.
 class _GestureSurface extends StatefulWidget {
   const _GestureSurface({
@@ -494,6 +688,7 @@ class _GestureSurface extends StatefulWidget {
     required this.builder,
     this.onPointerDown,
   });
+
   final String id;
   final GamepadInputModel model;
   final void Function(int pointer, Offset position, Offset origin, Size size)
@@ -556,9 +751,14 @@ class _GestureSurfaceState extends State<_GestureSurface> {
           child: Container(
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
-              color: _control.withValues(alpha: .55),
-              border: Border.all(color: _pointer == null ? _outline : _accent),
-              borderRadius: BorderRadius.circular(20),
+              color: PadLinkColors.bgRecessed,
+              border: Border.all(
+                color: _pointer == null
+                    ? PadLinkColors.borderSubtle
+                    : PadLinkColors.accent,
+                width: _pointer == null ? 1.0 : 1.5,
+              ),
+              borderRadius: BorderRadius.circular(12),
             ),
             child: widget.builder(bounds.biggest, _pointer != null, _origin),
           ),
@@ -574,6 +774,7 @@ class _Stick extends StatefulWidget {
     required this.model,
     required this.settings,
   });
+
   final bool left;
   final GamepadInputModel model;
   final ControllerStickSettings settings;
@@ -626,15 +827,16 @@ class _StickState extends State<_Stick> {
     builder: (size, active, origin) {
       final diameter = math.min(size.width, size.height) * .80;
       final radius = diameter / 2;
-      final x = (widget.left
-              ? widget.model.state.leftX
-              : widget.model.state.rightX) /
+      final x =
+          (widget.left ? widget.model.state.leftX : widget.model.state.rightX) /
           32767;
-      final y = -(widget.left
+      final y =
+          -(widget.left
               ? widget.model.state.leftY
               : widget.model.state.rightY) /
           32767;
-      final isClickActive = widget.model.state.buttons &
+      final isClickActive =
+          widget.model.state.buttons &
               (widget.left ? GamepadButton.l3 : GamepadButton.r3) !=
           0;
       final center = active
@@ -657,66 +859,43 @@ class _StickState extends State<_Stick> {
                 active: active,
                 isClickActive: isClickActive,
                 thumbOffset: thumbOffset,
-                accentColor: _accent,
               ),
               child: Center(
                 child: Transform.translate(
                   offset: thumbOffset,
                   child: Container(
-                    width: diameter * .52,
-                    height: diameter * .52,
+                    width: diameter * .50,
+                    height: diameter * .50,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      gradient: RadialGradient(
-                        colors: isClickActive
-                            ? [
-                                const Color(0xffd4edfb),
-                                const Color(0xff70a8ce),
-                                const Color(0xff457c9f),
-                              ]
-                            : (active
-                                ? [
-                                    const Color(0xff3f5a70),
-                                    const Color(0xff233442),
-                                    const Color(0xff152028),
-                                  ]
-                                : [
-                                    const Color(0xff2e3640),
-                                    const Color(0xff20262e),
-                                    const Color(0xff161a20),
-                                  ]),
-                        stops: const [0.0, 0.7, 1.0],
-                      ),
+                      color: isClickActive
+                          ? PadLinkColors.accent
+                          : (active
+                                ? const Color(0xFF2D2720)
+                                : PadLinkColors.bgElevated),
                       border: Border.all(
                         color: isClickActive
-                            ? Colors.white
-                            : (active ? _accent : _accent.withValues(alpha: .4)),
-                        width: isClickActive ? 2.5 : 2.0,
+                            ? PadLinkColors.textPrimary
+                            : (active
+                                  ? PadLinkColors.accent
+                                  : PadLinkColors.borderStrong),
+                        width: isClickActive || active ? 2.0 : 1.5,
                       ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: (isClickActive || active)
-                              ? _accent.withValues(
-                                  alpha: isClickActive ? 0.7 : 0.4,
-                                )
-                              : Colors.black.withValues(alpha: 0.5),
-                          blurRadius: active ? 12 : 5,
-                          spreadRadius: active ? 1 : 0,
-                        ),
-                      ],
                     ),
                     child: Text(
                       isClickActive
                           ? (widget.left ? 'L3' : 'R3')
                           : (widget.left ? 'LS' : 'RS'),
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.5,
-                        color: (active || isClickActive)
-                            ? (isClickActive ? _surface : Colors.white)
-                            : _ink,
+                      style: PadLinkTypography.mono(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.6,
+                        color: isClickActive
+                            ? PadLinkColors.bgRecessed
+                            : (active
+                                  ? PadLinkColors.accentHover
+                                  : PadLinkColors.textSecondary),
                       ),
                     ),
                   ),
@@ -735,50 +914,46 @@ class _StickTelemetryPainter extends CustomPainter {
     required this.active,
     required this.isClickActive,
     required this.thumbOffset,
-    required this.accentColor,
   });
 
   final bool active;
   final bool isClickActive;
   final Offset thumbOffset;
-  final Color accentColor;
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
     final radius = size.width / 2;
 
-    // Dark telemetry base circle
-    final basePaint = Paint()
-      ..color = const Color(0xff141a22).withValues(alpha: 0.85)
-      ..style = PaintingStyle.fill;
-    canvas.drawCircle(center, radius, basePaint);
+    // Machined recessed gate
+    canvas.drawCircle(center, radius, Paint()..color = PadLinkColors.bgSurface);
 
-    // Concentric telemetry rings
-    final ringPaint = Paint()
+    // Outer calibrated ring
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..color = isClickActive || active
+            ? PadLinkColors.accent.withValues(alpha: 0.75)
+            : PadLinkColors.borderStrong
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = active ? 1.6 : 1.1,
+    );
+
+    // Concentric deadzone / throw rings
+    final innerRing = Paint()
+      ..color = active
+          ? PadLinkColors.accent.withValues(alpha: 0.28)
+          : PadLinkColors.borderSubtle
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.0;
+    canvas.drawCircle(center, radius * 0.70, innerRing);
+    canvas.drawCircle(center, radius * 0.40, innerRing);
 
-    // Outer perimeter ring
-    ringPaint.color = isClickActive
-        ? accentColor
-        : (active ? accentColor.withValues(alpha: 0.55) : _outline.withValues(alpha: 0.45));
-    ringPaint.strokeWidth = isClickActive ? 2.5 : (active ? 1.8 : 1.2);
-    canvas.drawCircle(center, radius, ringPaint);
-
-    // Middle ring (70%)
-    ringPaint.color = accentColor.withValues(alpha: active ? 0.25 : 0.12);
-    ringPaint.strokeWidth = 1.0;
-    canvas.drawCircle(center, radius * 0.70, ringPaint);
-
-    // Inner ring (40%)
-    ringPaint.color = accentColor.withValues(alpha: active ? 0.35 : 0.15);
-    canvas.drawCircle(center, radius * 0.40, ringPaint);
-
-    // Crosshair ticks on perimeter (N, S, W, E)
+    // Cardinal crosshair ticks (N, S, W, E)
     final tickPaint = Paint()
-      ..color = accentColor.withValues(alpha: active ? 0.55 : 0.25)
-      ..strokeWidth = 1.5;
+      ..color = active ? PadLinkColors.accentHover : PadLinkColors.textMuted
+      ..strokeWidth = 1.4;
     const tickLen = 6.0;
     canvas.drawLine(
       Offset(center.dx, center.dy - radius),
@@ -801,18 +976,21 @@ class _StickTelemetryPainter extends CustomPainter {
       tickPaint,
     );
 
-    // Guide line from center origin to thumb position
+    // Amber vector readout line when deflected
     if (active && thumbOffset.distance > 2.0) {
-      final linePaint = Paint()
-        ..color = accentColor.withValues(alpha: 0.55)
-        ..strokeWidth = 2.0
-        ..strokeCap = StrokeCap.round;
-      canvas.drawLine(center, center + thumbOffset, linePaint);
-
-      final originDot = Paint()
-        ..color = accentColor.withValues(alpha: 0.75)
-        ..style = PaintingStyle.fill;
-      canvas.drawCircle(center, 3.5, originDot);
+      canvas.drawLine(
+        center,
+        center + thumbOffset,
+        Paint()
+          ..color = PadLinkColors.accent
+          ..strokeWidth = 2.0
+          ..strokeCap = StrokeCap.round,
+      );
+      canvas.drawCircle(
+        center,
+        3.0,
+        Paint()..color = PadLinkColors.accentHover,
+      );
     }
   }
 
@@ -820,12 +998,12 @@ class _StickTelemetryPainter extends CustomPainter {
   bool shouldRepaint(_StickTelemetryPainter oldDelegate) =>
       oldDelegate.active != active ||
       oldDelegate.isClickActive != isClickActive ||
-      oldDelegate.thumbOffset != thumbOffset ||
-      oldDelegate.accentColor != accentColor;
+      oldDelegate.thumbOffset != thumbOffset;
 }
 
 class _Dpad extends StatelessWidget {
   const _Dpad({required this.model});
+
   final GamepadInputModel model;
 
   @override
@@ -847,7 +1025,8 @@ class _Dpad extends StatelessWidget {
           bits |= delta.dy < 0 ? GamepadButton.dpadUp : GamepadButton.dpadDown;
         }
       }
-      final currentDpad = model.state.buttons &
+      final currentDpad =
+          model.state.buttons &
           (GamepadButton.dpadUp |
               GamepadButton.dpadDown |
               GamepadButton.dpadLeft |
@@ -872,21 +1051,24 @@ class _Dpad extends StatelessWidget {
               down: down,
               left: left,
               right: right,
-              accentColor: _accent,
             ),
           ),
           for (final item in [
-            (const Alignment(0, -.72), Icons.keyboard_arrow_up, up),
-            (const Alignment(0, .72), Icons.keyboard_arrow_down, down),
-            (const Alignment(-.78, 0), Icons.keyboard_arrow_left, left),
-            (const Alignment(.78, 0), Icons.keyboard_arrow_right, right),
+            (const Alignment(0, -.70), Icons.keyboard_arrow_up_rounded, up),
+            (const Alignment(0, .70), Icons.keyboard_arrow_down_rounded, down),
+            (const Alignment(-.74, 0), Icons.keyboard_arrow_left_rounded, left),
+            (const Alignment(.74, 0), Icons.keyboard_arrow_right_rounded, right),
           ])
             Align(
               alignment: item.$1,
               child: Icon(
                 item.$2,
-                size: 28,
-                color: item.$3 ? _surface : (active ? _accent : _ink),
+                size: 26,
+                color: item.$3
+                    ? PadLinkColors.bgRecessed
+                    : (active
+                          ? PadLinkColors.accentHover
+                          : PadLinkColors.textSecondary),
               ),
             ),
         ],
@@ -901,14 +1083,12 @@ class _DpadCrossPainter extends CustomPainter {
     required this.down,
     required this.left,
     required this.right,
-    required this.accentColor,
   });
 
   final bool up;
   final bool down;
   final bool left;
   final bool right;
-  final Color accentColor;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -917,9 +1097,6 @@ class _DpadCrossPainter extends CustomPainter {
     final armW = crossSize * 0.34;
     final halfCross = crossSize / 2;
     final halfArm = armW / 2;
-
-    const inactiveBg = Color(0xff182028);
-    final activeBg = accentColor.withValues(alpha: 0.80);
 
     void drawArm({
       required Rect rect,
@@ -936,30 +1113,24 @@ class _DpadCrossPainter extends CustomPainter {
         bottomLeft: bottomLeft,
         bottomRight: bottomRight,
       );
-
-      final paint = Paint()
-        ..color = active ? activeBg : inactiveBg
-        ..style = PaintingStyle.fill;
-      canvas.drawRRect(rrect, paint);
-
-      if (active) {
-        final glowPaint = Paint()
-          ..color = accentColor.withValues(alpha: 0.45)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.outer, 8);
-        canvas.drawRRect(rrect, glowPaint);
-      }
-
-      final borderPaint = Paint()
-        ..color = active
-            ? Colors.white.withValues(alpha: 0.9)
-            : _outline.withValues(alpha: 0.35)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = active ? 2.0 : 1.0;
-      canvas.drawRRect(rrect, borderPaint);
+      canvas.drawRRect(
+        rrect,
+        Paint()
+          ..color = active ? PadLinkColors.accent : PadLinkColors.bgElevated
+          ..style = PaintingStyle.fill,
+      );
+      canvas.drawRRect(
+        rrect,
+        Paint()
+          ..color = active
+              ? PadLinkColors.textPrimary
+              : PadLinkColors.borderStrong
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = active ? 1.5 : 1.0,
+      );
     }
 
-    const r = Radius.circular(10);
-    // North arm
+    const r = Radius.circular(8);
     drawArm(
       rect: Rect.fromLTRB(
         center.dx - halfArm,
@@ -973,8 +1144,6 @@ class _DpadCrossPainter extends CustomPainter {
       bottomLeft: Radius.zero,
       bottomRight: Radius.zero,
     );
-
-    // South arm
     drawArm(
       rect: Rect.fromLTRB(
         center.dx - halfArm,
@@ -988,8 +1157,6 @@ class _DpadCrossPainter extends CustomPainter {
       bottomLeft: r,
       bottomRight: r,
     );
-
-    // West arm
     drawArm(
       rect: Rect.fromLTRB(
         center.dx - halfCross,
@@ -1003,8 +1170,6 @@ class _DpadCrossPainter extends CustomPainter {
       bottomLeft: r,
       bottomRight: Radius.zero,
     );
-
-    // East arm
     drawArm(
       rect: Rect.fromLTRB(
         center.dx + halfArm - 2,
@@ -1019,22 +1184,23 @@ class _DpadCrossPainter extends CustomPainter {
       bottomRight: r,
     );
 
-    // Center core
-    final centerRect = Rect.fromCenter(
-      center: center,
-      width: armW,
-      height: armW,
-    );
+    // Center hub + recessed pivot micro-LED (nod to PadLink brand mark)
     final anyActive = up || down || left || right;
-    final centerPaint = Paint()
-      ..color = anyActive ? const Color(0xff222d38) : const Color(0xff182028)
-      ..style = PaintingStyle.fill;
-    canvas.drawRect(centerRect, centerPaint);
-
-    final pivotPaint = Paint()
-      ..color = (anyActive ? accentColor : _outline).withValues(alpha: 0.6)
-      ..style = PaintingStyle.fill;
-    canvas.drawCircle(center, 5.0, pivotPaint);
+    canvas.drawRect(
+      Rect.fromCenter(center: center, width: armW, height: armW),
+      Paint()..color = PadLinkColors.bgSurface,
+    );
+    canvas.drawCircle(
+      center,
+      armW * 0.28,
+      Paint()..color = PadLinkColors.bgRecessed,
+    );
+    canvas.drawCircle(
+      center,
+      armW * 0.16,
+      Paint()
+        ..color = anyActive ? PadLinkColors.accent : PadLinkColors.borderStrong,
+    );
   }
 
   @override
@@ -1042,8 +1208,7 @@ class _DpadCrossPainter extends CustomPainter {
       oldDelegate.up != up ||
       oldDelegate.down != down ||
       oldDelegate.left != left ||
-      oldDelegate.right != right ||
-      oldDelegate.accentColor != accentColor;
+      oldDelegate.right != right;
 }
 
 class _Trigger extends StatelessWidget {
@@ -1053,6 +1218,7 @@ class _Trigger extends StatelessWidget {
     this.digital = false,
     this.controllerType = ControllerType.x360,
   });
+
   final bool left;
   final GamepadInputModel model;
   final bool digital;
@@ -1068,88 +1234,67 @@ class _Trigger extends StatelessWidget {
       if (prev == 0 && amount > 0) {
         AppHaptics.firmImpact();
       }
-      model.updateTrigger(
-        pointer: pointer,
-        left: left,
-        amount: amount,
-      );
+      model.updateTrigger(pointer: pointer, left: left, amount: amount);
     },
     builder: (size, active, origin) {
-      final rawValue =
-          left ? model.state.leftTrigger : model.state.rightTrigger;
+      final rawValue = left
+          ? model.state.leftTrigger
+          : model.state.rightTrigger;
       final fillFactor = (rawValue / 65535.0).clamp(0.0, 1.0);
       final label = controllerType == ControllerType.ds4
           ? (left ? 'L2' : 'R2')
           : (left ? 'LT' : 'RT');
       return Stack(
         children: [
-          // Dynamic vertical fill bar with soft gradient
           if (fillFactor > 0)
             Align(
               alignment: Alignment.bottomCenter,
               child: FractionallySizedBox(
                 widthFactor: 1.0,
                 heightFactor: fillFactor,
-                child: Container(
+                child: const DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.bottomCenter,
                       end: Alignment.topCenter,
                       colors: [
-                        _accent.withValues(alpha: 0.25),
-                        _accent.withValues(alpha: 0.55 + fillFactor * 0.25),
+                        PadLinkColors.accentPressed,
+                        PadLinkColors.accent,
                       ],
                     ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: _accent.withValues(alpha: 0.40 * fillFactor),
-                        blurRadius: 8,
-                        spreadRadius: 1,
-                      ),
-                    ],
                   ),
                 ),
               ),
             ),
-          // Illuminated top border on fill level
           if (fillFactor > 0.02)
             Align(
               alignment: Alignment(0, 1.0 - 2.0 * fillFactor),
-              child: Container(
-                height: 2.0,
-                color: Colors.white.withValues(alpha: 0.85),
-              ),
+              child: Container(height: 2.0, color: PadLinkColors.textPrimary),
             ),
-          // Trigger label
           Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   label,
-                  style: TextStyle(
-                    color: fillFactor > 0.5 ? Colors.white : _ink,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
-                    letterSpacing: 0.5,
-                    shadows: fillFactor > 0.2
-                        ? [
-                            Shadow(
-                              color: _accent.withValues(alpha: 0.7),
-                              blurRadius: 6,
-                            ),
-                          ]
-                        : null,
+                  style: PadLinkTypography.mono(
+                    color: fillFactor > 0.52
+                        ? PadLinkColors.bgRecessed
+                        : PadLinkColors.textPrimary,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12.5,
+                    letterSpacing: 0.6,
                   ),
                 ),
                 if (fillFactor > 0)
                   Text(
                     '${(fillFactor * 100).round()}%',
-                    style: TextStyle(
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                      color: Colors.white.withValues(alpha: 0.85),
+                    style: PadLinkTypography.mono(
+                      color: fillFactor > 0.52
+                          ? PadLinkColors.bgRecessed
+                          : PadLinkColors.accentHover,
                       fontWeight: FontWeight.w600,
-                      fontSize: 9,
+                      fontSize: 9.5,
                     ),
                   ),
               ],

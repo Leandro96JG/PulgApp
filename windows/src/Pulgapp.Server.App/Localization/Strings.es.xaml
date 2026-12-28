@@ -1,0 +1,109 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+
+    <!-- Window & Header -->
+    <sys:String x:Key="Str_AppTitle">PadLink Server</sys:String>
+    <sys:String x:Key="Str_HeaderSubtitle">Host Gamepad LAN • 4 X360 + 4 DS4</sys:String>
+    <sys:String x:Key="Str_StatusOnline">ONLINE</sys:String>
+    <sys:String x:Key="Str_StatusOffline">OFFLINE</sys:String>
+    <sys:String x:Key="Str_PlayersCounter">{0} / 8 jugadores</sys:String>
+    <sys:String x:Key="Str_LangAuto">AUTO</sys:String>
+    <sys:String x:Key="Str_LangEs">ES</sys:String>
+    <sys:String x:Key="Str_LangEn">EN</sys:String>
+    <sys:String x:Key="Str_LangTooltip">Idioma de la interfaz (Auto sigue a Windows)</sys:String>
+    <sys:String x:Key="Str_WinMinimize">Minimizar</sys:String>
+    <sys:String x:Key="Str_WinMaximize">Maximizar</sys:String>
+    <sys:String x:Key="Str_WinRestore">Restaurar</sys:String>
+    <sys:String x:Key="Str_WinClose">Cerrar</sys:String>
+
+    <!-- Diagnostic Banners -->
+    <sys:String x:Key="Str_BannerPublicNetTitle">Red pública detectada</sys:String>
+    <sys:String x:Key="Str_BannerPublicNetBody">Las reglas del firewall de PadLink solo aplican a redes privadas. Cambia tu perfil LAN a Privada para permitir la conexión.</sys:String>
+    <sys:String x:Key="Str_BannerPublicNetAction">Configurar red</sys:String>
+    <sys:String x:Key="Str_BannerDriverTitle">Driver ViGEmBus requerido</sys:String>
+    <sys:String x:Key="Str_BannerDriverBody">Instala ViGEmBus v1.22.0 para crear mandos virtuales Xbox 360 y DualShock 4, y vuelve a comprobar.</sys:String>
+    <sys:String x:Key="Str_BannerDriverAction">Descargar v1.22.0</sys:String>
+    <sys:String x:Key="Str_BannerRecheck">Re-verificar</sys:String>
+
+    <!-- Server & Network Card -->
+    <sys:String x:Key="Str_ServerCardTitle">SERVIDOR Y RED</sys:String>
+    <sys:String x:Key="Str_DriverLabel">Driver ViGEmBus</sys:String>
+    <sys:String x:Key="Str_DriverChecking">Verificando...</sys:String>
+    <sys:String x:Key="Str_DriverAvailable">Disponible</sys:String>
+    <sys:String x:Key="Str_DriverUnavailable">Ausente / Error</sys:String>
+    <sys:String x:Key="Str_NetProfileLabel">Perfil de red</sys:String>
+    <sys:String x:Key="Str_NetProfilePrivate">Privada</sys:String>
+    <sys:String x:Key="Str_NetProfileDomain">Dominio</sys:String>
+    <sys:String x:Key="Str_NetProfilePublic">Pública</sys:String>
+    <sys:String x:Key="Str_NetProfileUnknown">Desconocido</sys:String>
+    <sys:String x:Key="Str_PortsLabel">Puertos LAN</sys:String>
+    <sys:String x:Key="Str_IpSelectLabel">Interfaz IPv4 de enlace</sys:String>
+    <sys:String x:Key="Str_IpRefreshTooltip">Actualizar interfaces IPv4 y perfil de red</sys:String>
+    <sys:String x:Key="Str_IpNoActive">No se encontró interfaz LAN IPv4 activa.</sys:String>
+    <sys:String x:Key="Str_IpScanning">Buscando interfaces...</sys:String>
+
+    <!-- Pairing Card -->
+    <sys:String x:Key="Str_PairingCardTitle">EMPAREJAMIENTO</sys:String>
+    <sys:String x:Key="Str_PinLabel">PIN DE 6 DÍGITOS</sys:String>
+    <sys:String x:Key="Str_CopyPin">Copiar PIN</sys:String>
+    <sys:String x:Key="Str_CopyLink">Copiar enlace QR</sys:String>
+    <sys:String x:Key="Str_Copied">Copiado</sys:String>
+    <sys:String x:Key="Str_CopyPinTooltip">Copiar PIN de enlace al portapapeles</sys:String>
+    <sys:String x:Key="Str_CopyLinkTooltip">Copiar enlace padlink://pair al portapapeles</sys:String>
+    <sys:String x:Key="Str_PairingHint">Escanea con la app móvil PadLink</sys:String>
+    <sys:String x:Key="Str_QrPlaceholder">Inicia el servidor para ver el QR</sys:String>
+    <sys:String x:Key="Str_QrExpand">Ampliar</sys:String>
+    <sys:String x:Key="Str_QrExpandTooltip">Clic para ampliar (Modo Sillón)</sys:String>
+
+    <!-- Slot Rack -->
+    <sys:String x:Key="Str_BankATitle">BANCO A  •  XBOX 360</sys:String>
+    <sys:String x:Key="Str_BankARange">RANURAS 1–4</sys:String>
+    <sys:String x:Key="Str_BankBTitle">BANCO B  •  DUALSHOCK 4</sys:String>
+    <sys:String x:Key="Str_BankBRange">RANURAS 5–8</sys:String>
+    <sys:String x:Key="Str_SlotTypeX360">X360</sys:String>
+    <sys:String x:Key="Str_SlotTypeDs4">DS4</sys:String>
+    <sys:String x:Key="Str_SlotStateFree">LIBRE</sys:String>
+    <sys:String x:Key="Str_SlotStateActive">ACTIVO</sys:String>
+    <sys:String x:Key="Str_SlotStateTimeout">TIMEOUT</sys:String>
+    <sys:String x:Key="Str_SlotStateReserved">LEASE 15s</sys:String>
+    <sys:String x:Key="Str_SlotAvailable">Disponible</sys:String>
+    <sys:String x:Key="Str_SlotWaiting">Esperando enlace</sys:String>
+    <sys:String x:Key="Str_SlotReservedName">Ranura reservada</sys:String>
+    <sys:String x:Key="Str_SlotVibrate">Vibrar</sys:String>
+    <sys:String x:Key="Str_SlotVibrating">Pulso</sys:String>
+    <sys:String x:Key="Str_SlotVibrateTooltip">Enviar pulso de vibración (150 ms) al teléfono</sys:String>
+    <sys:String x:Key="Str_SlotKick">Expulsar</sys:String>
+    <sys:String x:Key="Str_SlotKickTooltip">Desconectar cliente y liberar ranura al instante</sys:String>
+    <sys:String x:Key="Str_SlotLsTooltip">Stick Izquierdo (LS)</sys:String>
+    <sys:String x:Key="Str_SlotRsTooltip">Stick Derecho (RS)</sys:String>
+    <sys:String x:Key="Str_SlotTriggersTooltip">Gatillos LT (arriba) / RT (abajo)</sys:String>
+    <sys:String x:Key="Str_SlotButtonsTooltip">Indicador de botones presionados</sys:String>
+
+    <!-- Footer Controls -->
+    <sys:String x:Key="Str_OptStartWithWindows">Iniciar con Windows</sys:String>
+    <sys:String x:Key="Str_OptMinimizeToTray">Minimizar a bandeja al cerrar</sys:String>
+    <sys:String x:Key="Str_OptAutoStart">Auto-arrancar servidor</sys:String>
+    <sys:String x:Key="Str_BtnStart">Iniciar servidor</sys:String>
+    <sys:String x:Key="Str_BtnStop">Detener</sys:String>
+    <sys:String x:Key="Str_BtnNewPin">Nuevo PIN</sys:String>
+
+    <!-- Couch Mode Overlay -->
+    <sys:String x:Key="Str_CouchTitle">MODO SILLÓN</sys:String>
+    <sys:String x:Key="Str_CouchSubtitle">Escanea desde tu teléfono para unirte</sys:String>
+    <sys:String x:Key="Str_CouchPinPrefix">PIN</sys:String>
+    <sys:String x:Key="Str_CouchCloseHint">Presiona Esc o haz clic fuera para cerrar</sys:String>
+    <sys:String x:Key="Str_CouchCloseTooltip">Cerrar (Esc)</sys:String>
+
+    <!-- Tray & Dialogs -->
+    <sys:String x:Key="Str_TrayOpen">Abrir PadLink</sys:String>
+    <sys:String x:Key="Str_TrayExit">Salir</sys:String>
+    <sys:String x:Key="Str_TrayStatusPrefix">Estado: {0}</sys:String>
+    <sys:String x:Key="Str_TrayStatusRunning">En ejecución ({0}/8)</sys:String>
+    <sys:String x:Key="Str_TrayStatusStopped">Detenido</sys:String>
+    <sys:String x:Key="Str_TrayTooltip">PadLink — {0}</sys:String>
+    <sys:String x:Key="Str_TrayMinimizedTitle">PadLink</sys:String>
+    <sys:String x:Key="Str_TrayMinimizedBody">PadLink sigue ejecutándose en la bandeja del sistema. Clic derecho en el icono para salir.</sys:String>
+    <sys:String x:Key="Str_StartErrorTitle">No se pudo iniciar PadLink</sys:String>
+
+</ResourceDictionary>

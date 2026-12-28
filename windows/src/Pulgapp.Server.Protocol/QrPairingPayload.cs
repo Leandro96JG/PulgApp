@@ -6,7 +6,8 @@ namespace Pulgapp.Server.Protocol;
 
 public static partial class QrPairingPayload
 {
-    public const string Scheme = "pulgapp";
+    public const string Scheme = "padlink";
+    public const string LegacyScheme = "pulgapp";
     public const string Host = "pair";
     public const int DefaultPort = 26760;
 
@@ -45,9 +46,10 @@ public static partial class QrPairingPayload
 
         var trimmed = raw.Trim();
 
-        // 1. Try URI format: pulgapp://pair?... or pulgapp://connect?...
+        // 1. Try URI format: padlink://pair?... or legacy pulgapp://pair?... (also /connect)
         if (Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) &&
-            string.Equals(uri.Scheme, Scheme, StringComparison.OrdinalIgnoreCase))
+            (string.Equals(uri.Scheme, Scheme, StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(uri.Scheme, LegacyScheme, StringComparison.OrdinalIgnoreCase)))
         {
             var query = uri.Query;
             if (!string.IsNullOrEmpty(query))

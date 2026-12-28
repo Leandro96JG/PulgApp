@@ -10,9 +10,23 @@
     <PackageReference Include="QRCoder" Version="1.6.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Resource Include="Resources\PadLink.ico" />
+    <Resource Include="Resources\PadLinkTrayOnline.ico" />
+    <Resource Include="Resources\PadLinkTrayOffline.ico" />
+    <Resource Include="Resources\Fonts\*.ttf" />
+  </ItemGroup>
+
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
+    <AssemblyName>PadLink</AssemblyName>
+    <Product>PadLink</Product>
+    <Company>PadLink</Company>
+    <Version>2.0.0</Version>
+    <AssemblyVersion>2.0.0.0</AssemblyVersion>
+    <FileVersion>2.0.0.0</FileVersion>
+    <ApplicationIcon>Resources\PadLink.ico</ApplicationIcon>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>

@@ -8,7 +8,7 @@ public sealed class QrPairingPayloadTests
     public void Format_builds_canonical_uri()
     {
         var uri = QrPairingPayload.Format("192.168.1.50", 26760, "123456");
-        Assert.Equal("pulgapp://pair?ip=192.168.1.50&port=26760&pin=123456", uri);
+        Assert.Equal("padlink://pair?ip=192.168.1.50&port=26760&pin=123456", uri);
     }
 
     [Theory]
@@ -27,17 +27,30 @@ public sealed class QrPairingPayloadTests
     [Fact]
     public void TryParse_parses_canonical_uri()
     {
-        var success = QrPairingPayload.TryParse("pulgapp://pair?ip=192.168.1.50&port=26760&pin=123456", out var ip, out var port, out var pin);
+        var success = QrPairingPayload.TryParse("padlink://pair?ip=192.168.1.50&port=26760&pin=123456", out var ip, out var port, out var pin);
         Assert.True(success);
         Assert.Equal("192.168.1.50", ip);
         Assert.Equal(26760, port);
         Assert.Equal("123456", pin);
     }
 
+    [Theory]
+    [InlineData("pulgapp://pair?ip=192.168.1.50&port=26760&pin=123456", "192.168.1.50", 26760, "123456")]
+    [InlineData("PULGAPP://connect?pin=654321&port=27000&ip=10.0.0.15", "10.0.0.15", 27000, "654321")]
+    [InlineData("PadLink://pair?ip=192.168.0.25&pin=135790", "192.168.0.25", 26760, "135790")]
+    public void TryParse_accepts_legacy_pulgapp_and_mixed_case_schemes(string raw, string expectedIp, int expectedPort, string expectedPin)
+    {
+        var success = QrPairingPayload.TryParse(raw, out var ip, out var port, out var pin);
+        Assert.True(success);
+        Assert.Equal(expectedIp, ip);
+        Assert.Equal(expectedPort, port);
+        Assert.Equal(expectedPin, pin);
+    }
+
     [Fact]
     public void TryParse_parses_uri_with_swapped_query_params_and_connect_host()
     {
-        var success = QrPairingPayload.TryParse("pulgapp://connect?pin=654321&port=27000&ip=10.0.0.15", out var ip, out var port, out var pin);
+        var success = QrPairingPayload.TryParse("padlink://connect?pin=654321&port=27000&ip=10.0.0.15", out var ip, out var port, out var pin);
         Assert.True(success);
         Assert.Equal("10.0.0.15", ip);
         Assert.Equal(27000, port);
@@ -47,7 +60,7 @@ public sealed class QrPairingPayloadTests
     [Fact]
     public void TryParse_defaults_port_when_omitted_in_uri()
     {
-        var success = QrPairingPayload.TryParse("pulgapp://pair?ip=192.168.0.100&pin=112233", out var ip, out var port, out var pin);
+        var success = QrPairingPayload.TryParse("padlink://pair?ip=192.168.0.100&pin=112233", out var ip, out var port, out var pin);
         Assert.True(success);
         Assert.Equal("192.168.0.100", ip);
         Assert.Equal(26760, port);
@@ -85,9 +98,10 @@ public sealed class QrPairingPayloadTests
     [InlineData("")]
     [InlineData("   ")]
     [InlineData("http://example.com")]
+    [InlineData("padlink://pair?ip=192.168.1.1")]
+    [InlineData("padlink://pair?pin=123456")]
+    [InlineData("padlink://pair?ip=192.168.1.1&pin=1234")]
     [InlineData("pulgapp://pair?ip=192.168.1.1")]
-    [InlineData("pulgapp://pair?pin=123456")]
-    [InlineData("pulgapp://pair?ip=192.168.1.1&pin=1234")]
     [InlineData("{\"ip\":\"192.168.1.1\"}")]
     [InlineData("invalid-plain-text")]
     public void TryParse_rejects_malformed_payloads(string? invalidInput)

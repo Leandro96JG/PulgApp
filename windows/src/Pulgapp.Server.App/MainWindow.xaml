@@ -4,309 +4,876 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
-        Title="Pulgapp Server"
-        Height="700" Width="900"
-        MinHeight="500" MinWidth="660"
-        Background="{StaticResource BackgroundBrush}"
+        Title="{DynamicResource Str_AppTitle}"
+        Height="740" Width="1040"
+        MinHeight="580" MinWidth="780"
+        WindowStyle="None"
+        AllowsTransparency="False"
+        ResizeMode="CanResize"
+        Background="{StaticResource BgBaseBrush}"
         Foreground="{StaticResource TextPrimaryBrush}"
+        FontFamily="{StaticResource DisplayFont}"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
         WindowStartupLocation="CenterScreen"
         Closing="Window_Closing"
         StateChanged="Window_StateChanged"
         PreviewKeyDown="Window_PreviewKeyDown">
 
-    <Grid>
-        <Grid.RowDefinitions>
-            <!-- Row 0: Header -->
-            <RowDefinition Height="Auto" />
-            <!-- Row 1: Scrollable Body -->
-            <RowDefinition Height="*" />
-            <!-- Row 2: Fixed Footer / Controls -->
-            <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="44"
+                      CornerRadius="0"
+                      GlassFrameThickness="0,0,0,1"
+                      ResizeBorderThickness="6"
+                      UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
 
-        <!-- HEADER -->
-        <Border Grid.Row="0" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="0,0,0,1" Padding="20,14">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
+    <Window.Resources>
+        <!-- Reusable Hardware Slot Card DataTemplate (2x4 Rack) -->
+        <DataTemplate x:Key="SlotRackCardTemplate">
+            <Border Background="{Binding CardBackground}"
+                    BorderBrush="{Binding CardBorder}"
+                    BorderThickness="1"
+                    CornerRadius="10"
+                    Margin="4"
+                    Padding="10,9">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
 
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border Width="38" Height="38" CornerRadius="10" Background="#163A26" BorderBrush="{StaticResource AccentBrush}" BorderThickness="1.5" Margin="0,0,12,0">
-                        <TextBlock Text="🎮" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
-                    <StackPanel VerticalAlignment="Center">
+                    <!-- Row 0: Slot ID + LED + State Pill -->
+                    <Grid Grid.Row="0" Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="PULGAPP" FontSize="18" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" />
-                            <Border x:Name="HeaderStatusBadge" Background="#163824" BorderBrush="{StaticResource AccentBrush}" BorderThickness="1" CornerRadius="10" Padding="8,2" Margin="10,0,0,0">
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Ellipse x:Name="HeaderStatusDot" Width="7" Height="7" Fill="{StaticResource AccentBrush}" Margin="0,0,5,0" />
-                                    <TextBlock x:Name="HeaderStatusText" Text="OFFLINE" FontSize="10" FontWeight="Bold" Foreground="{StaticResource AccentBrush}" />
-                                </StackPanel>
+                            <Border Background="{StaticResource BgRecessedBrush}"
+                                    BorderBrush="{StaticResource BorderSubtleBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="4"
+                                    Padding="5,1.5"
+                                    Margin="0,0,6,0">
+                                <TextBlock Text="{Binding SlotCode}"
+                                           FontFamily="{StaticResource MonoFont}"
+                                           FontSize="10"
+                                           FontWeight="SemiBold"
+                                           Typography.NumeralAlignment="Tabular"
+                                           Foreground="{Binding AccentLedBrush}" />
                             </Border>
+                            <Ellipse Width="6" Height="6"
+                                     Fill="{Binding StatusLedBrush}"
+                                     VerticalAlignment="Center" />
                         </StackPanel>
-                        <TextBlock Text="LAN Gamepad Server • Hasta 8 jugadores (4 X360 + 4 DS4)" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,1,0,0" />
+
+                        <Border Grid.Column="2"
+                                Background="{Binding StatusBackground}"
+                                BorderBrush="{Binding StatusBorder}"
+                                BorderThickness="1"
+                                CornerRadius="4"
+                                Padding="5,1.5"
+                                VerticalAlignment="Center">
+                            <TextBlock Text="{Binding ConnectionStateDisplay}"
+                                       FontFamily="{StaticResource MonoFont}"
+                                       FontSize="9"
+                                       FontWeight="SemiBold"
+                                       Foreground="{Binding StatusForeground}" />
+                        </Border>
+                    </Grid>
+
+                    <!-- Row 1: Client Identity & IP -->
+                    <StackPanel Grid.Row="1" Margin="0,0,0,7">
+                        <TextBlock Text="{Binding ClientNameDisplay}"
+                                   FontSize="12"
+                                   FontWeight="SemiBold"
+                                   Foreground="{Binding ClientForeground}"
+                                   TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding IpAddressDisplay}"
+                                   FontFamily="{StaticResource MonoFont}"
+                                   FontSize="9.5"
+                                   Typography.NumeralAlignment="Tabular"
+                                   Foreground="{StaticResource TextMutedBrush}"
+                                   TextTrimming="CharacterEllipsis"
+                                   Margin="0,1,0,0" />
                     </StackPanel>
-                </StackPanel>
 
-                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border Background="#1C222D" CornerRadius="8" Padding="10,4" BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1">
-                        <TextBlock x:Name="ActivePlayersCounterText" Text="0 / 8 jugadores" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" />
-                    </Border>
-                </StackPanel>
-            </Grid>
-        </Border>
-
-        <!-- SCROLLABLE BODY -->
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel Margin="20,16,20,16">
-
-                <!-- SERVER & PAIRING CARDS (2 Columns) -->
-                <Grid Margin="0,0,0,16">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="1.1*" />
-                        <ColumnDefinition Width="14" />
-                        <ColumnDefinition Width="1.2*" />
-                    </Grid.ColumnDefinitions>
-
-                    <!-- CARD 1: SERVIDOR & RED -->
-                    <Border Style="{StaticResource ModernCard}" Grid.Column="0">
-                        <StackPanel>
-                            <TextBlock Text="ESTADO DEL SERVIDOR" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,10" />
-
-                            <Grid Margin="0,0,0,8">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="Driver ViGEmBus" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
-                                <TextBlock x:Name="DriverStatusText" Grid.Column="1" Text="Verificando..." FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
-                            </Grid>
-
-                            <Grid Margin="0,0,0,8">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="Puertos de Red" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
-                                <TextBlock x:Name="PortsText" Grid.Column="1" Text="TCP 26760 / UDP 26761" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" FontFamily="Consolas" />
-                            </Grid>
-
-                            <Border Height="1" Background="{StaticResource CardBorderBrush}" Margin="0,6,0,10" />
-
-                            <TextBlock Text="Dirección IP para conectar:" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4" />
-                            <ComboBox x:Name="IpSelectorComboBox" Style="{StaticResource ModernComboBox}" SelectionChanged="IpSelectorComboBox_SelectionChanged" Margin="0,0,0,6" />
-                            <TextBlock x:Name="AddressesText" Text="Buscando interfaces..." FontSize="10" Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap" />
-                        </StackPanel>
-                    </Border>
-
-                    <!-- CARD 2: EMPAREJAMIENTO RÁPIDO (PIN & QR) -->
-                    <Border Style="{StaticResource ModernCard}" Grid.Column="2">
-                        <Grid>
+                    <!-- Row 2: Recessed Live Telemetry Well -->
+                    <Border Grid.Row="2"
+                            Background="{StaticResource BgRecessedBrush}"
+                            BorderBrush="{StaticResource BorderSubtleBrush}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Padding="6,5"
+                            Margin="0,0,0,7"
+                            MinHeight="34">
+                        <Grid VerticalAlignment="Center">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="14" />
-                                <ColumnDefinition Width="136" />
-                            </Grid.ColumnDefinitions>
-
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="EMPAREJAMIENTO" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,6" />
-
-                                <TextBlock Text="CÓDIGO PIN" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" />
-                                <StackPanel Orientation="Horizontal" Margin="0,4,0,10">
-                                    <Border Background="#13171F" CornerRadius="8" Padding="12,6" BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1">
-                                        <TextBlock x:Name="PinText" Text="------" FontSize="24" FontWeight="Bold" FontFamily="Consolas" Foreground="{StaticResource AccentBrush}" />
-                                    </Border>
-                                    <Button x:Name="CopyPinButton" Style="{StaticResource SmallActionButton}" Content="Copiar" Margin="8,0,0,0" VerticalAlignment="Center" Click="CopyPin_Click" ToolTip="Copiar PIN al portapapeles" />
-                                </StackPanel>
-
-                                <StackPanel Orientation="Horizontal">
-                                    <Button x:Name="CopyUriButton" Style="{StaticResource SmallActionButton}" Content="Copiar Enlace QR" Click="CopyUri_Click" ToolTip="Copiar enlace pulgapp://pair al portapapeles" />
-                                </StackPanel>
-                                <TextBlock Text="Escanea con la app Pulgapp" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,6,0,0" />
-                            </StackPanel>
-
-                            <!-- QR CODE BOX -->
-                            <Border Grid.Column="2" Width="134" Height="134" Background="#13171F" CornerRadius="10" BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1" HorizontalAlignment="Right" VerticalAlignment="Center" Cursor="Hand" MouseLeftButtonUp="QrCode_MouseLeftButtonUp" ToolTip="Clic para ampliar (Modo Sillón)">
-                                <Grid>
-                                    <TextBlock x:Name="QrPlaceholderText" Text="Inicia el servidor para ver el QR" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" FontSize="10" Foreground="{StaticResource TextMutedBrush}" Margin="8" />
-                                    <Image x:Name="QrCodeImage" Width="124" Height="124" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" RenderOptions.BitmapScalingMode="NearestNeighbor" />
-                                    <Border Background="#B3000000" CornerRadius="4" Padding="3,1" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="4">
-                                        <TextBlock Text="🔍 Ampliar" FontSize="9" Foreground="{StaticResource TextSecondaryBrush}" />
-                                    </Border>
-                                </Grid>
-                            </Border>
-                        </Grid>
-                    </Border>
-                </Grid>
-
-                <!-- SLOTS SECTION (1-8) -->
-                <Border Style="{StaticResource ModernCard}" Padding="16,14">
-                    <StackPanel>
-                        <Grid Margin="0,0,0,10">
-                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock Text="MANDOS VIRTUALES CONECTADOS" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" />
-                                <TextBlock Text=" (Slots 1-4: X360 • Slots 5-8: DS4)" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="6,0,0,0" />
+
+                            <!-- Dual Stick Radars -->
+                            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,6,0" Opacity="{Binding TelemetryOpacity}">
+                                <Border Width="22" Height="22" Background="#121110" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="11" Margin="0,0,3,0" ToolTip="{DynamicResource Str_SlotLsTooltip}">
+                                    <Canvas Width="20" Height="20" ClipToBounds="True">
+                                        <Line X1="10" Y1="2" X2="10" Y2="18" Stroke="#24221F" StrokeThickness="1" />
+                                        <Line X1="2" Y1="10" X2="18" Y2="10" Stroke="#24221F" StrokeThickness="1" />
+                                        <Ellipse Width="6" Height="6" Canvas.Left="{Binding LeftStickDotX}" Canvas.Top="{Binding LeftStickDotY}" Fill="{Binding StickDotBrush}" />
+                                    </Canvas>
+                                </Border>
+                                <Border Width="22" Height="22" Background="#121110" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="11" ToolTip="{DynamicResource Str_SlotRsTooltip}">
+                                    <Canvas Width="20" Height="20" ClipToBounds="True">
+                                        <Line X1="10" Y1="2" X2="10" Y2="18" Stroke="#24221F" StrokeThickness="1" />
+                                        <Line X1="2" Y1="10" X2="18" Y2="10" Stroke="#24221F" StrokeThickness="1" />
+                                        <Ellipse Width="6" Height="6" Canvas.Left="{Binding RightStickDotX}" Canvas.Top="{Binding RightStickDotY}" Fill="{Binding StickDotBrush}" />
+                                    </Canvas>
+                                </Border>
                             </StackPanel>
+
+                            <!-- LT / RT Analog Bars -->
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,6,0" Opacity="{Binding TelemetryOpacity}" ToolTip="{DynamicResource Str_SlotTriggersTooltip}">
+                                <Border Width="26" Height="5" Background="#121110" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="2" Margin="0,0,0,3">
+                                    <Border Width="{Binding LeftTriggerBarWidth}" Height="3" Background="{Binding TriggerBrush}" HorizontalAlignment="Left" CornerRadius="1" />
+                                </Border>
+                                <Border Width="26" Height="5" Background="#121110" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="2">
+                                    <Border Width="{Binding RightTriggerBarWidth}" Height="3" Background="{Binding TriggerBrush}" HorizontalAlignment="Left" CornerRadius="1" />
+                                </Border>
+                            </StackPanel>
+
+                            <!-- BTN Activity Pill -->
+                            <Border Grid.Column="2"
+                                    Width="28" Height="17"
+                                    Background="{Binding ButtonBadgeBackground}"
+                                    BorderBrush="{Binding ButtonBadgeBorder}"
+                                    BorderThickness="1"
+                                    CornerRadius="3"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Center"
+                                    Opacity="{Binding TelemetryOpacity}"
+                                    ToolTip="{DynamicResource Str_SlotButtonsTooltip}">
+                                <TextBlock Text="BTN"
+                                           FontFamily="{StaticResource MonoFont}"
+                                           FontSize="8.5"
+                                           FontWeight="SemiBold"
+                                           Foreground="{Binding ButtonBadgeForeground}"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center" />
+                            </Border>
+
+                            <!-- Tabular Hz Readout -->
+                            <TextBlock Grid.Column="3"
+                                       Text="{Binding MetricsDisplay}"
+                                       FontFamily="{StaticResource MonoFont}"
+                                       FontSize="10"
+                                       FontWeight="SemiBold"
+                                       Typography.NumeralAlignment="Tabular"
+                                       Foreground="{Binding MetricsForeground}"
+                                       VerticalAlignment="Center"
+                                       HorizontalAlignment="Right" />
                         </Grid>
-
-                        <ItemsControl x:Name="SlotsItemsControl">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Border Background="{Binding CardBackground}" BorderBrush="{Binding CardBorder}" BorderThickness="1" CornerRadius="10" Padding="12,8" Margin="0,3">
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="105" />
-                                                <ColumnDefinition Width="*" MinWidth="110" />
-                                                <ColumnDefinition Width="100" />
-                                                <ColumnDefinition Width="135" />
-                                                <ColumnDefinition Width="90" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-
-                                            <!-- Player & Controller Badge -->
-                                            <Border Style="{Binding BadgeStyle}" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding PlayerBadge}" FontWeight="Bold" FontSize="11" Foreground="#FFFFFF" />
-                                            </Border>
-
-                                            <!-- Client Name and IP -->
-                                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0">
-                                                <TextBlock Text="{Binding ClientNameDisplay}" FontWeight="SemiBold" FontSize="12" Foreground="{Binding ClientForeground}" TextTrimming="CharacterEllipsis" />
-                                                <TextBlock Text="{Binding IpAddressDisplay}" FontSize="10" Foreground="{StaticResource TextMutedBrush}" />
-                                            </StackPanel>
-
-                                            <!-- Connection State Badge -->
-                                            <Border Grid.Column="2" Background="{Binding StatusBackground}" BorderBrush="{Binding StatusBorder}" BorderThickness="1" CornerRadius="10" Padding="8,2" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding ConnectionStateDisplay}" FontSize="10" FontWeight="SemiBold" Foreground="{Binding StatusForeground}" />
-                                            </Border>
-
-                                            <!-- LIVE INPUT MONITOR -->
-                                            <Grid Grid.Column="3" VerticalAlignment="Center" Margin="4,0">
-                                                <!-- Active Input Controls -->
-                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding InputMonitorVisibility}">
-                                                    <!-- LS Radar -->
-                                                    <Border Width="22" Height="22" Background="#0E121A" BorderBrush="#2D3748" BorderThickness="1" CornerRadius="11" Margin="0,0,4,0" ToolTip="Stick Izquierdo (LS)">
-                                                        <Canvas Width="20" Height="20" ClipToBounds="True">
-                                                            <Ellipse Width="2" Height="2" Canvas.Left="9" Canvas.Top="9" Fill="#4B5563" />
-                                                            <Ellipse Width="6" Height="6" Canvas.Left="{Binding LeftStickDotX}" Canvas.Top="{Binding LeftStickDotY}" Fill="{Binding StickDotBrush}" />
-                                                        </Canvas>
-                                                    </Border>
-
-                                                    <!-- RS Radar -->
-                                                    <Border Width="22" Height="22" Background="#0E121A" BorderBrush="#2D3748" BorderThickness="1" CornerRadius="11" Margin="0,0,5,0" ToolTip="Stick Derecho (RS)">
-                                                        <Canvas Width="20" Height="20" ClipToBounds="True">
-                                                            <Ellipse Width="2" Height="2" Canvas.Left="9" Canvas.Top="9" Fill="#4B5563" />
-                                                            <Ellipse Width="6" Height="6" Canvas.Left="{Binding RightStickDotX}" Canvas.Top="{Binding RightStickDotY}" Fill="{Binding StickDotBrush}" />
-                                                        </Canvas>
-                                                    </Border>
-
-                                                    <!-- Triggers -->
-                                                    <StackPanel Orientation="Vertical" VerticalAlignment="Center" Margin="0,0,5,0" ToolTip="Gatillos LT (arriba) / RT (abajo)">
-                                                        <Border Width="28" Height="5" Background="#0E121A" BorderBrush="#2D3748" BorderThickness="1" CornerRadius="2" Margin="0,0,0,2">
-                                                            <Border Width="{Binding LeftTriggerBarWidth}" Height="3" Background="{Binding TriggerBrush}" HorizontalAlignment="Left" CornerRadius="1" />
-                                                        </Border>
-                                                        <Border Width="28" Height="5" Background="#0E121A" BorderBrush="#2D3748" BorderThickness="1" CornerRadius="2">
-                                                            <Border Width="{Binding RightTriggerBarWidth}" Height="3" Background="{Binding TriggerBrush}" HorizontalAlignment="Left" CornerRadius="1" />
-                                                        </Border>
-                                                    </StackPanel>
-
-                                                    <!-- BTN Activity Pill -->
-                                                    <Border Width="28" Height="17" Background="{Binding ButtonBadgeBackground}" BorderBrush="{Binding ButtonBadgeBorder}" BorderThickness="1" CornerRadius="3" VerticalAlignment="Center" ToolTip="Botones presionados">
-                                                        <TextBlock Text="BTN" FontSize="9" FontWeight="Bold" Foreground="{Binding ButtonBadgeForeground}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                    </Border>
-                                                </StackPanel>
-
-                                                <!-- Inactive Placeholder -->
-                                                <TextBlock Text="—" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="{Binding NoInputVisibility}" />
-                                            </Grid>
-
-                                            <!-- Latency / Packet Rate Metrics -->
-                                            <StackPanel Grid.Column="4" VerticalAlignment="Center" Margin="4,0">
-                                                <TextBlock Text="{Binding MetricsDisplay}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" FontFamily="Consolas" />
-                                                <TextBlock Text="{Binding XInputIndexDisplay}" FontSize="9" Foreground="{StaticResource TextMutedBrush}" />
-                                            </StackPanel>
-
-                                            <!-- Actions: Ping & Kick -->
-                                            <StackPanel Grid.Column="5" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                                <Button Style="{StaticResource PingButton}" Content="Vibrar" Tag="{Binding SlotNumber}" Click="PingSlotButton_Click" IsEnabled="{Binding CanPing}" Margin="0,0,6,0" ToolTip="Enviar pulso de vibración (150ms) al mando" />
-                                                <Button Style="{StaticResource DangerButton}" Content="Expulsar" Tag="{Binding SlotNumber}" Click="KickSlotButton_Click" IsEnabled="{Binding CanKick}" />
-                                            </StackPanel>
-                                        </Grid>
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </StackPanel>
-                </Border>
-
-            </StackPanel>
-        </ScrollViewer>
-
-        <!-- FIXED FOOTER BAR -->
-        <Border Grid.Row="2" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="0,1,0,0" Padding="20,12">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-
-                <!-- CheckBoxes / Settings -->
-                <WrapPanel VerticalAlignment="Center" Margin="0,0,16,0">
-                    <CheckBox x:Name="StartWithWindowsCheckBox" Style="{StaticResource ModernCheckBox}" Content="Iniciar con Windows" Margin="0,4,16,4" Checked="StartWithWindows_Changed" Unchecked="StartWithWindows_Changed" />
-                    <CheckBox x:Name="MinimizeToTrayCheckBox" Style="{StaticResource ModernCheckBox}" Content="Minimizar a bandeja al cerrar" Margin="0,4,16,4" Checked="MinimizeToTray_Changed" Unchecked="MinimizeToTray_Changed" />
-                    <CheckBox x:Name="AutoStartServerCheckBox" Style="{StaticResource ModernCheckBox}" Content="Auto-arrancar servidor" Margin="0,4,16,4" Checked="AutoStartServer_Changed" Unchecked="AutoStartServer_Changed" />
-                </WrapPanel>
-
-                <!-- Action Buttons -->
-                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                    <Button x:Name="StartButton" Style="{StaticResource PrimaryButton}" Content="Iniciar Servidor" Margin="0,0,8,0" Click="StartButton_Click" />
-                    <Button x:Name="StopButton" Style="{StaticResource SecondaryButton}" Content="Detener" Margin="0,0,8,0" Click="StopButton_Click" />
-                    <Button x:Name="RegeneratePinButton" Style="{StaticResource SecondaryButton}" Content="Nuevo PIN" Click="RegeneratePinButton_Click" />
-                </StackPanel>
-            </Grid>
-        </Border>
-
-        <!-- COUCH MODE OVERLAY (FULL SCREEN / MODAL) -->
-        <Grid x:Name="CouchModeOverlay" Grid.RowSpan="3" Background="#E60A0D14" Visibility="Collapsed" Panel.ZIndex="1000" MouseDown="CouchModeOverlay_MouseDown">
-            <Border Width="440" MaxHeight="600" Background="#141822" BorderBrush="{StaticResource AccentBrush}" BorderThickness="1.5" CornerRadius="18" Padding="28" HorizontalAlignment="Center" VerticalAlignment="Center" MouseDown="CouchModeCard_MouseDown">
-                <StackPanel HorizontalAlignment="Center">
-                    <!-- Header with Title and Close Button -->
-                    <Grid Width="384" Margin="0,0,0,16">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="🛋️" FontSize="20" Margin="0,0,8,0" VerticalAlignment="Center" />
-                            <StackPanel>
-                                <TextBlock Text="MODO SILLÓN" FontSize="16" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" />
-                                <TextBlock Text="Escanea desde tu teléfono para unirte" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" />
-                            </StackPanel>
-                        </StackPanel>
-                        <Button Style="{StaticResource DangerButton}" Content="✕" Width="30" Height="30" Padding="0" HorizontalAlignment="Right" VerticalAlignment="Top" Click="CloseCouchMode_Click" ToolTip="Cerrar (Esc)" />
-                    </Grid>
-
-                    <!-- Big QR Image (320x320 px) -->
-                    <Border Width="330" Height="330" Background="#0C0F17" CornerRadius="12" BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1.5" Margin="0,0,0,16">
-                        <Image x:Name="CouchQrCodeImage" Width="310" Height="310" Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
 
-                    <!-- Large PIN Display -->
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,6">
-                        <TextBlock Text="PIN: " FontSize="22" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
-                        <Border Background="#0C0F17" CornerRadius="8" Padding="14,4" BorderBrush="{StaticResource AccentBrush}" BorderThickness="1.5" Margin="6,0,0,0">
-                            <TextBlock x:Name="CouchPinText" Text="------" FontSize="36" FontWeight="Bold" FontFamily="Consolas" Foreground="{StaticResource AccentBrush}" />
+                    <!-- Row 3: Slot Actions -->
+                    <Grid Grid.Row="3">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="4" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <Button Grid.Column="0"
+                                Style="{StaticResource SlotPulseButton}"
+                                Tag="{Binding SlotNumber}"
+                                Click="PingSlotButton_Click"
+                                IsEnabled="{Binding CanPing}"
+                                ToolTip="{DynamicResource Str_SlotVibrateTooltip}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Data="M 1 4 L 3 2 L 3 8 L 1 6 Z M 5 2.5 C 6.2 3.8 6.2 6.2 5 7.5 M 7 1 C 9 3.2 9 6.8 7 9"
+                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      StrokeThickness="1.2"
+                                      StrokeStartLineCap="Round"
+                                      StrokeEndLineCap="Round"
+                                      Width="9" Height="9"
+                                      Stretch="Uniform"
+                                      Margin="0,0,3,0" />
+                                <TextBlock Text="{DynamicResource Str_SlotVibrate}" FontSize="10" />
+                            </StackPanel>
+                        </Button>
+
+                        <Button Grid.Column="2"
+                                Style="{StaticResource DangerButton}"
+                                Tag="{Binding SlotNumber}"
+                                Click="KickSlotButton_Click"
+                                IsEnabled="{Binding CanKick}"
+                                ToolTip="{DynamicResource Str_SlotKickTooltip}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Data="M 2 2 L 8 8 M 8 2 L 2 8"
+                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      StrokeThickness="1.4"
+                                      StrokeStartLineCap="Round"
+                                      StrokeEndLineCap="Round"
+                                      Width="7.5" Height="7.5"
+                                      Stretch="Uniform"
+                                      Margin="0,0,3,0" />
+                                <TextBlock Text="{DynamicResource Str_SlotKick}" FontSize="10" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Border x:Name="RootChromeBorder"
+            Background="{StaticResource BgBaseBrush}"
+            BorderBrush="{StaticResource BorderSubtleBrush}"
+            BorderThickness="1">
+        <Grid>
+            <Grid.RowDefinitions>
+                <!-- Row 0: Custom Dark Titlebar -->
+                <RowDefinition Height="44" />
+                <!-- Row 1: Scrollable Workspace Body -->
+                <RowDefinition Height="*" />
+                <!-- Row 2: Fixed Footer Control Bar -->
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- ================================================================ -->
+            <!-- ROW 0: INTEGRATED DARK TITLEBAR                                  -->
+            <!-- ================================================================ -->
+            <Border Grid.Row="0"
+                    Background="{StaticResource BgSurfaceBrush}"
+                    BorderBrush="{StaticResource BorderSubtleBrush}"
+                    BorderThickness="0,0,0,1"
+                    Padding="14,0,6,0">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Brand Mark & Title -->
+                    <Grid Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <!-- Precision PadLink D-pad + Signal Link Mark (vector) -->
+                        <Viewbox Grid.Column="0" Width="24" Height="24" Margin="0,0,10,0">
+                            <Canvas Width="108" Height="108">
+                                <Rectangle Width="104" Height="104" Canvas.Left="2" Canvas.Top="2" RadiusX="24" RadiusY="24" Fill="#181715" Stroke="#312E29" StrokeThickness="4" />
+                                <!-- Bone D-pad Cross -->
+                                <Path Data="M 45 26 H 55 A 4 4 0 0 1 59 30 V 45 H 74 A 4 4 0 0 1 78 49 V 59 A 4 4 0 0 1 74 63 H 59 V 78 A 4 4 0 0 1 55 82 H 45 A 4 4 0 0 1 41 78 V 63 H 26 A 4 4 0 0 1 22 59 V 49 A 4 4 0 0 1 26 45 H 41 V 30 A 4 4 0 0 1 45 26 Z"
+                                      Fill="#F2EFE9" />
+                                <!-- Pivot Well + Signal Amber Core -->
+                                <Ellipse Width="16" Height="16" Canvas.Left="42" Canvas.Top="46" Fill="#181715" />
+                                <Ellipse Width="8" Height="8" Canvas.Left="46" Canvas.Top="50" Fill="#F47B20" />
+                                <!-- Upper-Right Wireless Link Arcs -->
+                                <Path Data="M 65 24 A 19 19 0 0 1 84 43" Stroke="#F47B20" StrokeThickness="5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Fill="Transparent" />
+                                <Path Data="M 66 15 A 28 28 0 0 1 93 42" Stroke="#F47B20" StrokeThickness="4.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Fill="Transparent" />
+                            </Canvas>
+                        </Viewbox>
+
+                        <TextBlock Grid.Column="1"
+                                   Text="PADLINK"
+                                   FontFamily="{StaticResource DisplayFont}"
+                                   FontSize="14.5"
+                                   FontWeight="Bold"
+                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                   VerticalAlignment="Center" />
+
+                        <Border Grid.Column="2"
+                                Background="{StaticResource BgRecessedBrush}"
+                                BorderBrush="{StaticResource BorderSubtleBrush}"
+                                BorderThickness="1"
+                                CornerRadius="4"
+                                Padding="5,1"
+                                Margin="8,0,0,0"
+                                VerticalAlignment="Center">
+                            <TextBlock Text="v2.0.0"
+                                       FontFamily="{StaticResource MonoFont}"
+                                       FontSize="9.5"
+                                       FontWeight="Medium"
+                                       Foreground="{StaticResource TextMutedBrush}" />
+                        </Border>
+
+                        <TextBlock Grid.Column="3"
+                                   Text="{DynamicResource Str_HeaderSubtitle}"
+                                   FontSize="11"
+                                   Foreground="{StaticResource TextMutedBrush}"
+                                   Margin="12,0,0,0"
+                                   TextTrimming="CharacterEllipsis"
+                                   VerticalAlignment="Center" />
+                    </Grid>
+
+                    <!-- Right Telemetry + Language Toggle + Window Controls -->
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <!-- AUTO / ES / EN Segmented Switch -->
+                        <Border Background="{StaticResource BgRecessedBrush}"
+                                BorderBrush="{StaticResource BorderSubtleBrush}"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Padding="2"
+                                Margin="0,0,10,0"
+                                VerticalAlignment="Center"
+                                ToolTip="{DynamicResource Str_LangTooltip}"
+                                WindowChrome.IsHitTestVisibleInChrome="True">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton x:Name="LangAutoRadio" GroupName="AppLang" Style="{StaticResource SegmentedLangRadio}" Content="{DynamicResource Str_LangAuto}" Tag="auto" Checked="LanguageRadio_Checked" />
+                                <RadioButton x:Name="LangEsRadio" GroupName="AppLang" Style="{StaticResource SegmentedLangRadio}" Content="{DynamicResource Str_LangEs}" Tag="es" Checked="LanguageRadio_Checked" />
+                                <RadioButton x:Name="LangEnRadio" GroupName="AppLang" Style="{StaticResource SegmentedLangRadio}" Content="{DynamicResource Str_LangEn}" Tag="en" Checked="LanguageRadio_Checked" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- ONLINE / OFFLINE LED Pill -->
+                        <Border x:Name="HeaderStatusBadge"
+                                Background="{StaticResource BgRecessedBrush}"
+                                BorderBrush="{StaticResource BorderSubtleBrush}"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Padding="8,3"
+                                Margin="0,0,8,0"
+                                VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Ellipse x:Name="HeaderStatusDot" Width="7" Height="7" Fill="{StaticResource TextMutedBrush}" Margin="0,0,6,0" />
+                                <TextBlock x:Name="HeaderStatusText"
+                                           Text="{DynamicResource Str_StatusOffline}"
+                                           FontFamily="{StaticResource MonoFont}"
+                                           FontSize="10"
+                                           FontWeight="SemiBold"
+                                           Foreground="{StaticResource TextSecondaryBrush}" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 0 / 8 Active Players Pill -->
+                        <Border Background="{StaticResource BgRecessedBrush}"
+                                BorderBrush="{StaticResource BorderSubtleBrush}"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Padding="8,3"
+                                Margin="0,0,10,0"
+                                VerticalAlignment="Center">
+                            <TextBlock x:Name="ActivePlayersCounterText"
+                                       Text="0 / 8"
+                                       FontFamily="{StaticResource MonoFont}"
+                                       FontSize="10.5"
+                                       FontWeight="SemiBold"
+                                       Typography.NumeralAlignment="Tabular"
+                                       Foreground="{StaticResource TextSecondaryBrush}" />
+                        </Border>
+
+                        <Border Width="1" Height="18" Background="{StaticResource BorderSubtleBrush}" Margin="0,0,4,0" />
+
+                        <!-- Minimize / Maximize / Close -->
+                        <Button Style="{StaticResource WindowCaptionButton}" Click="MinimizeWindow_Click" ToolTip="{DynamicResource Str_WinMinimize}">
+                            <Path Data="M 0 5 L 10 5" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.2" Width="10" Height="10" />
+                        </Button>
+                        <Button x:Name="MaximizeRestoreButton" Style="{StaticResource WindowCaptionButton}" Click="MaximizeRestoreWindow_Click" ToolTip="{DynamicResource Str_WinMaximize}">
+                            <Path x:Name="MaximizeRestoreIcon" Data="M 0.5 0.5 L 9.5 0.5 L 9.5 9.5 L 0.5 9.5 Z" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.2" Fill="Transparent" Width="10" Height="10" />
+                        </Button>
+                        <Button Style="{StaticResource WindowCloseButton}" Click="CloseWindow_Click" ToolTip="{DynamicResource Str_WinClose}">
+                            <Path Data="M 1 1 L 9 9 M 9 1 L 1 9" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.3" Width="10" Height="10" />
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- ================================================================ -->
+            <!-- ROW 1: SCROLLABLE WORKSPACE                                      -->
+            <!-- ================================================================ -->
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="18,14,18,14">
+
+                    <!-- HARDENING P6 BANNERS (Public Network + ViGEmBus Health) -->
+                    <StackPanel Margin="0,0,0,0">
+                        <!-- Public Network Warning Banner -->
+                        <Border x:Name="PublicNetworkBanner"
+                                Visibility="Collapsed"
+                                Background="{StaticResource LedDangerSoftBrush}"
+                                BorderBrush="{StaticResource LedDangerBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="10"
+                                Margin="0,0,0,10">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="4" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <Border Grid.Column="0" Background="{StaticResource LedDangerBrush}" CornerRadius="10,0,0,10" />
+
+                                <Path Grid.Column="1"
+                                      Data="M 12 2 L 22 20 H 2 Z M 12 9 V 14 M 12 17 V 17.5"
+                                      Stroke="{StaticResource LedDangerBrush}"
+                                      StrokeThickness="1.8"
+                                      StrokeLineJoin="Round"
+                                      StrokeStartLineCap="Round"
+                                      StrokeEndLineCap="Round"
+                                      Width="18" Height="18"
+                                      Stretch="Uniform"
+                                      Margin="12,0,10,0"
+                                      VerticalAlignment="Center" />
+
+                                <StackPanel Grid.Column="2" Margin="0,9,12,9" VerticalAlignment="Center">
+                                    <TextBlock Text="{DynamicResource Str_BannerPublicNetTitle}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                                    <TextBlock Text="{DynamicResource Str_BannerPublicNetBody}" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,1,0,0" />
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <Button Style="{StaticResource BannerDangerButton}" Content="{DynamicResource Str_BannerPublicNetAction}" Click="OpenNetworkSettings_Click" Margin="0,0,6,0" />
+                                    <Button Style="{StaticResource KeycapButton}" Content="{DynamicResource Str_BannerRecheck}" Click="RecheckNetwork_Click" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <!-- ViGEmBus Missing/Unhealthy Diagnostic Banner -->
+                        <Border x:Name="DriverWarningBanner"
+                                Visibility="Collapsed"
+                                Background="{StaticResource LedWarningSoftBrush}"
+                                BorderBrush="{StaticResource LedWarningBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="10"
+                                Margin="0,0,0,10">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="4" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <Border Grid.Column="0" Background="{StaticResource LedWarningBrush}" CornerRadius="10,0,0,10" />
+
+                                <Path Grid.Column="1"
+                                      Data="M 14.7 6.3 a 1 1 0 0 0 0 1.4 l 1.6 1.6 a 1 1 0 0 0 1.4 0 l 3.77 -3.77 a 6 6 0 0 1 -7.94 7.94 l -6.91 6.91 a 2.12 2.12 0 0 1 -3 -3 l 6.91 -6.91 a 6 6 0 0 1 7.94 -7.94 l -3.76 3.76 z"
+                                      Stroke="{StaticResource LedWarningBrush}"
+                                      StrokeThickness="1.7"
+                                      StrokeLineJoin="Round"
+                                      StrokeStartLineCap="Round"
+                                      StrokeEndLineCap="Round"
+                                      Fill="Transparent"
+                                      Width="17" Height="17"
+                                      Stretch="Uniform"
+                                      Margin="12,0,10,0"
+                                      VerticalAlignment="Center" />
+
+                                <StackPanel Grid.Column="2" Margin="0,9,12,9" VerticalAlignment="Center">
+                                    <TextBlock Text="{DynamicResource Str_BannerDriverTitle}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                                    <TextBlock Text="{DynamicResource Str_BannerDriverBody}" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,1,0,0" />
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <Button Style="{StaticResource BannerWarningButton}" Content="{DynamicResource Str_BannerDriverAction}" Click="OpenDriverDownload_Click" Margin="0,0,6,0" />
+                                    <Button Style="{StaticResource KeycapButton}" Content="{DynamicResource Str_BannerRecheck}" Click="RecheckDriver_Click" />
+                                </StackPanel>
+                            </Grid>
                         </Border>
                     </StackPanel>
 
-                    <!-- Large IP & Port Display -->
-                    <TextBlock x:Name="CouchIpText" Text="192.168.1.X : 26760" FontSize="14" FontWeight="SemiBold" FontFamily="Consolas" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Center" Margin="0,4,0,0" />
+                    <!-- TOP CONTROL STRIP: SERVER & NETWORK | PAIRING -->
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.05*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="1.25*" />
+                        </Grid.ColumnDefinitions>
 
-                    <TextBlock Text="Presiona Esc o haz clic fuera para cerrar" FontSize="11" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Center" Margin="0,14,0,0" />
+                        <!-- Card 1: Server & Network -->
+                        <Border Grid.Column="0" Style="{StaticResource HardwarePanel}">
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource Str_ServerCardTitle}"
+                                           FontFamily="{StaticResource MonoFont}"
+                                           FontSize="10"
+                                           FontWeight="SemiBold"
+                                           Foreground="{StaticResource TextMutedBrush}"
+                                           Margin="0,0,0,10" />
+
+                                <!-- ViGEmBus Health Row -->
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{DynamicResource Str_DriverLabel}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Ellipse x:Name="DriverLedDot" Width="6" Height="6" Fill="{StaticResource LedWarningBrush}" Margin="0,0,6,0" />
+                                        <TextBlock x:Name="DriverStatusText" Text="{DynamicResource Str_DriverChecking}" FontFamily="{StaticResource MonoFont}" FontSize="11" FontWeight="Medium" Foreground="{StaticResource TextPrimaryBrush}" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <!-- Network Profile Row -->
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{DynamicResource Str_NetProfileLabel}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Ellipse x:Name="NetProfileLedDot" Width="6" Height="6" Fill="{StaticResource TextMutedBrush}" Margin="0,0,6,0" />
+                                        <TextBlock x:Name="NetProfileStatusText" Text="{DynamicResource Str_NetProfileUnknown}" FontFamily="{StaticResource MonoFont}" FontSize="11" FontWeight="Medium" Foreground="{StaticResource TextPrimaryBrush}" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <!-- Ports Row -->
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{DynamicResource Str_PortsLabel}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="PortsText"
+                                               Grid.Column="1"
+                                               Text="TCP 26760 • UDP 26761"
+                                               FontFamily="{StaticResource MonoFont}"
+                                               FontSize="11"
+                                               FontWeight="Medium"
+                                               Typography.NumeralAlignment="Tabular"
+                                               Foreground="{StaticResource TextPrimaryBrush}" />
+                                </Grid>
+
+                                <Border Height="1" Background="{StaticResource BorderSubtleBrush}" Margin="0,0,0,8" />
+
+                                <Grid Margin="0,0,0,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{DynamicResource Str_IpSelectLabel}" FontSize="11" FontWeight="Medium" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                    <Button Grid.Column="1"
+                                            Style="{StaticResource KeycapButton}"
+                                            Height="22" Padding="6,0"
+                                            Click="RecheckNetwork_Click"
+                                            ToolTip="{DynamicResource Str_IpRefreshTooltip}">
+                                        <Path Data="M 11 2 V 6 H 7 M 10.6 6 A 4.8 4.8 0 1 0 11 8.5"
+                                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                              StrokeThickness="1.3"
+                                              StrokeStartLineCap="Round"
+                                              StrokeEndLineCap="Round"
+                                              Fill="Transparent"
+                                              Width="11" Height="11"
+                                              Stretch="Uniform" />
+                                    </Button>
+                                </Grid>
+
+                                <ComboBox x:Name="IpSelectorComboBox"
+                                          Style="{StaticResource HardwareComboBox}"
+                                          SelectionChanged="IpSelectorComboBox_SelectionChanged"
+                                          Margin="0,0,0,5" />
+
+                                <TextBlock x:Name="AddressesText"
+                                           Text="{DynamicResource Str_IpScanning}"
+                                           FontFamily="{StaticResource MonoFont}"
+                                           FontSize="9.5"
+                                           Foreground="{StaticResource TextMutedBrush}"
+                                           TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Card 2: Pairing (PIN + QR) -->
+                        <Border Grid.Column="2" Style="{StaticResource HardwarePanel}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="16" />
+                                    <ColumnDefinition Width="136" />
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{DynamicResource Str_PairingCardTitle}"
+                                               FontFamily="{StaticResource MonoFont}"
+                                               FontSize="10"
+                                               FontWeight="SemiBold"
+                                               Foreground="{StaticResource TextMutedBrush}"
+                                               Margin="0,0,0,8" />
+
+                                    <TextBlock Text="{DynamicResource Str_PinLabel}"
+                                               FontFamily="{StaticResource MonoFont}"
+                                               FontSize="9.5"
+                                               Foreground="{StaticResource TextSecondaryBrush}"
+                                               Margin="0,0,0,4" />
+
+                                    <Border Background="{StaticResource BgRecessedBrush}"
+                                            BorderBrush="{StaticResource BorderStrongBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="8"
+                                            Padding="14,7"
+                                            HorizontalAlignment="Left"
+                                            Margin="0,0,0,10">
+                                        <TextBlock x:Name="PinText"
+                                                   Text="------"
+                                                   FontFamily="{StaticResource MonoFont}"
+                                                   FontSize="26"
+                                                   FontWeight="SemiBold"
+                                                   Typography.NumeralAlignment="Tabular"
+                                                   Foreground="{StaticResource AccentBrush}" />
+                                    </Border>
+
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                        <Button x:Name="CopyPinButton"
+                                                Style="{StaticResource KeycapButton}"
+                                                Content="{DynamicResource Str_CopyPin}"
+                                                Click="CopyPin_Click"
+                                                ToolTip="{DynamicResource Str_CopyPinTooltip}"
+                                                Margin="0,0,8,0" />
+                                        <Button x:Name="CopyUriButton"
+                                                Style="{StaticResource KeycapButton}"
+                                                Content="{DynamicResource Str_CopyLink}"
+                                                Click="CopyUri_Click"
+                                                ToolTip="{DynamicResource Str_CopyLinkTooltip}" />
+                                    </StackPanel>
+
+                                    <TextBlock Text="{DynamicResource Str_PairingHint}"
+                                               FontSize="11"
+                                               Foreground="{StaticResource TextMutedBrush}" />
+                                </StackPanel>
+
+                                <!-- QR Frame (Couch Mode Trigger) -->
+                                <Border Grid.Column="2"
+                                        Width="136" Height="136"
+                                        Background="{StaticResource BgRecessedBrush}"
+                                        BorderBrush="{StaticResource BorderSubtleBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="10"
+                                        Cursor="Hand"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Center"
+                                        MouseLeftButtonUp="QrCode_MouseLeftButtonUp"
+                                        ToolTip="{DynamicResource Str_QrExpandTooltip}">
+                                    <Grid>
+                                        <TextBlock x:Name="QrPlaceholderText"
+                                                   Text="{DynamicResource Str_QrPlaceholder}"
+                                                   TextWrapping="Wrap"
+                                                   TextAlignment="Center"
+                                                   VerticalAlignment="Center"
+                                                   FontSize="10.5"
+                                                   Foreground="{StaticResource TextMutedBrush}"
+                                                   Margin="12" />
+                                        <Border x:Name="QrImageBackdrop"
+                                                Background="#FFFFFF"
+                                                CornerRadius="6"
+                                                Margin="6"
+                                                Padding="2"
+                                                Visibility="Collapsed">
+                                            <Image x:Name="QrCodeImage"
+                                                   Stretch="Uniform"
+                                                   RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                                        </Border>
+                                        <Border x:Name="QrExpandBadge"
+                                                Visibility="Collapsed"
+                                                Background="#D9111110"
+                                                BorderBrush="{StaticResource BorderStrongBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="4"
+                                                Padding="5,2"
+                                                HorizontalAlignment="Right"
+                                                VerticalAlignment="Bottom"
+                                                Margin="6">
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Path Data="M 1 4 V 1 H 4 M 6 1 H 9 V 4 M 9 6 V 9 H 6 M 4 9 H 1 V 6"
+                                                      Stroke="{StaticResource TextPrimaryBrush}"
+                                                      StrokeThickness="1.2"
+                                                      Fill="Transparent"
+                                                      Width="8" Height="8"
+                                                      Stretch="Uniform"
+                                                      Margin="0,0,4,0" />
+                                                <TextBlock Text="{DynamicResource Str_QrExpand}" FontSize="9" Foreground="{StaticResource TextPrimaryBrush}" />
+                                            </StackPanel>
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                            </Grid>
+                        </Border>
+                    </Grid>
+
+                    <!-- ======================================================== -->
+                    <!-- 2×4 VISUAL SLOT RACK: BANK A (X360) + BANK B (DS4)       -->
+                    <!-- ======================================================== -->
+
+                    <!-- BANK A: XBOX 360 (SLOTS 1–4) -->
+                    <Border Style="{StaticResource HardwarePanel}" Padding="10,9,10,8" Margin="0,0,0,10">
+                        <StackPanel>
+                            <Grid Margin="4,0,4,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Ellipse Width="7" Height="7" Fill="{StaticResource LedX360Brush}" Margin="0,0,7,0" />
+                                    <TextBlock Text="{DynamicResource Str_BankATitle}"
+                                               FontFamily="{StaticResource MonoFont}"
+                                               FontSize="10.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{StaticResource TextPrimaryBrush}" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="2"
+                                           Text="{DynamicResource Str_BankARange}"
+                                           FontFamily="{StaticResource MonoFont}"
+                                           FontSize="9.5"
+                                           Foreground="{StaticResource TextMutedBrush}"
+                                           VerticalAlignment="Center" />
+                            </Grid>
+
+                            <ItemsControl x:Name="XboxSlotsControl" ItemTemplate="{StaticResource SlotRackCardTemplate}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="4" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- BANK B: DUALSHOCK 4 (SLOTS 5–8) -->
+                    <Border Style="{StaticResource HardwarePanel}" Padding="10,9,10,8">
+                        <StackPanel>
+                            <Grid Margin="4,0,4,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Ellipse Width="7" Height="7" Fill="{StaticResource LedDs4Brush}" Margin="0,0,7,0" />
+                                    <TextBlock Text="{DynamicResource Str_BankBTitle}"
+                                               FontFamily="{StaticResource MonoFont}"
+                                               FontSize="10.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{StaticResource TextPrimaryBrush}" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="2"
+                                           Text="{DynamicResource Str_BankBRange}"
+                                           FontFamily="{StaticResource MonoFont}"
+                                           FontSize="9.5"
+                                           Foreground="{StaticResource TextMutedBrush}"
+                                           VerticalAlignment="Center" />
+                            </Grid>
+
+                            <ItemsControl x:Name="Ds4SlotsControl" ItemTemplate="{StaticResource SlotRackCardTemplate}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="4" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
                 </StackPanel>
-            </Border>
-        </Grid>
+            </ScrollViewer>
 
-    </Grid>
+            <!-- ================================================================ -->
+            <!-- ROW 2: FIXED FOOTER CONTROL BAR                                  -->
+            <!-- ================================================================ -->
+            <Border Grid.Row="2"
+                    Background="{StaticResource BgSurfaceBrush}"
+                    BorderBrush="{StaticResource BorderSubtleBrush}"
+                    BorderThickness="0,1,0,0"
+                    Padding="18,10">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <WrapPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                        <CheckBox x:Name="StartWithWindowsCheckBox" Style="{StaticResource HardwareCheckBox}" Content="{DynamicResource Str_OptStartWithWindows}" Margin="0,4,16,4" Checked="StartWithWindows_Changed" Unchecked="StartWithWindows_Changed" />
+                        <CheckBox x:Name="MinimizeToTrayCheckBox" Style="{StaticResource HardwareCheckBox}" Content="{DynamicResource Str_OptMinimizeToTray}" Margin="0,4,16,4" Checked="MinimizeToTray_Changed" Unchecked="MinimizeToTray_Changed" />
+                        <CheckBox x:Name="AutoStartServerCheckBox" Style="{StaticResource HardwareCheckBox}" Content="{DynamicResource Str_OptAutoStart}" Margin="0,4,16,4" Checked="AutoStartServer_Changed" Unchecked="AutoStartServer_Changed" />
+                    </WrapPanel>
+
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="RegeneratePinButton" Style="{StaticResource SecondaryButton}" Content="{DynamicResource Str_BtnNewPin}" Margin="0,0,8,0" Click="RegeneratePinButton_Click" />
+                        <Button x:Name="StopButton" Style="{StaticResource SecondaryButton}" Content="{DynamicResource Str_BtnStop}" Margin="0,0,8,0" Click="StopButton_Click" />
+                        <Button x:Name="StartButton" Style="{StaticResource PrimaryButton}" Content="{DynamicResource Str_BtnStart}" Click="StartButton_Click" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- ================================================================ -->
+            <!-- COUCH MODE OVERLAY                                               -->
+            <!-- ================================================================ -->
+            <Grid x:Name="CouchModeOverlay"
+                  Grid.RowSpan="3"
+                  Background="#E60C0C0B"
+                  Visibility="Collapsed"
+                  Panel.ZIndex="1000"
+                  MouseDown="CouchModeOverlay_MouseDown">
+                <Border Width="430"
+                        Background="{StaticResource BgSurfaceBrush}"
+                        BorderBrush="{StaticResource AccentBrush}"
+                        BorderThickness="1"
+                        CornerRadius="14"
+                        Padding="24"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        MouseDown="CouchModeCard_MouseDown">
+                    <StackPanel HorizontalAlignment="Center">
+                        <Grid Width="380" Margin="0,0,0,16">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border Width="32" Height="32" Background="{StaticResource AccentSoftBrush}" BorderBrush="{StaticResource AccentBrush}" BorderThickness="1" CornerRadius="8" Margin="0,0,10,0">
+                                    <Path Data="M 1 4 V 1 H 4 M 6 1 H 9 V 4 M 9 6 V 9 H 6 M 4 9 H 1 V 6"
+                                          Stroke="{StaticResource AccentBrush}"
+                                          StrokeThickness="1.3"
+                                          Fill="Transparent"
+                                          Width="14" Height="14"
+                                          Stretch="Uniform"
+                                          HorizontalAlignment="Center"
+                                          VerticalAlignment="Center" />
+                                </Border>
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource Str_CouchTitle}" FontFamily="{StaticResource MonoFont}" FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                                    <TextBlock Text="{DynamicResource Str_CouchSubtitle}" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" />
+                                </StackPanel>
+                            </StackPanel>
+                            <Button Style="{StaticResource DangerButton}" Width="28" Height="28" Padding="0" HorizontalAlignment="Right" VerticalAlignment="Top" Click="CloseCouchMode_Click" ToolTip="{DynamicResource Str_CouchCloseTooltip}">
+                                <Path Data="M 1 1 L 9 9 M 9 1 L 1 9" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.4" Width="9" Height="9" Stretch="Uniform" />
+                            </Button>
+                        </Grid>
+
+                        <Border Width="326" Height="326" Background="#FFFFFF" CornerRadius="10" Padding="8" Margin="0,0,0,16">
+                            <Image x:Name="CouchQrCodeImage" Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                        </Border>
+
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,6">
+                            <TextBlock Text="{DynamicResource Str_CouchPinPrefix}" FontFamily="{StaticResource MonoFont}" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                            <Border Background="{StaticResource BgRecessedBrush}" BorderBrush="{StaticResource AccentBrush}" BorderThickness="1" CornerRadius="8" Padding="14,4">
+                                <TextBlock x:Name="CouchPinText"
+                                           Text="------"
+                                           FontFamily="{StaticResource MonoFont}"
+                                           FontSize="34"
+                                           FontWeight="SemiBold"
+                                           Typography.NumeralAlignment="Tabular"
+                                           Foreground="{StaticResource AccentBrush}" />
+                            </Border>
+                        </StackPanel>
+
+                        <TextBlock x:Name="CouchIpText"
+                                   Text="0.0.0.0 : 26760"
+                                   FontFamily="{StaticResource MonoFont}"
+                                   FontSize="13.5"
+                                   FontWeight="Medium"
+                                   Typography.NumeralAlignment="Tabular"
+                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                   HorizontalAlignment="Center"
+                                   Margin="0,4,0,0" />
+
+                        <TextBlock Text="{DynamicResource Str_CouchCloseHint}" FontSize="11" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Center" Margin="0,12,0,0" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Grid>
+    </Border>
 </Window>

@@ -3,9 +3,9 @@ import 'package:test/test.dart';
 
 void main() {
   group('QrPairingParser', () {
-    test('parses canonical pulgapp URI', () {
+    test('parses canonical padlink URI', () {
       final data = QrPairingParser.tryParse(
-        'pulgapp://pair?ip=192.168.1.50&port=26760&pin=123456',
+        'padlink://pair?ip=192.168.1.50&port=26760&pin=123456',
       );
       expect(data, isNotNull);
       expect(data!.ip, '192.168.1.50');
@@ -14,9 +14,27 @@ void main() {
       expect(data.endpoint, '192.168.1.50');
     });
 
+    test('parses legacy pulgapp URI and mixed-case schemes', () {
+      final legacy = QrPairingParser.tryParse(
+        'pulgapp://pair?ip=192.168.1.50&port=26760&pin=123456',
+      );
+      expect(legacy, isNotNull);
+      expect(legacy!.ip, '192.168.1.50');
+      expect(legacy.port, 26760);
+      expect(legacy.pin, '123456');
+
+      final upperLegacy = QrPairingParser.tryParse(
+        'PULGAPP://connect?pin=654321&port=27000&ip=10.0.0.15',
+      );
+      expect(upperLegacy, isNotNull);
+      expect(upperLegacy!.ip, '10.0.0.15');
+      expect(upperLegacy.port, 27000);
+      expect(upperLegacy.pin, '654321');
+    });
+
     test('parses URI with custom port', () {
       final data = QrPairingParser.tryParse(
-        'pulgapp://pair?ip=10.0.0.5&port=27000&pin=654321',
+        'padlink://pair?ip=10.0.0.5&port=27000&pin=654321',
       );
       expect(data, isNotNull);
       expect(data!.ip, '10.0.0.5');
@@ -27,7 +45,7 @@ void main() {
 
     test('parses URI with omitted port defaulting to 26760', () {
       final data = QrPairingParser.tryParse(
-        'pulgapp://connect?pin=112233&ip=192.168.0.100',
+        'padlink://connect?pin=112233&ip=192.168.0.100',
       );
       expect(data, isNotNull);
       expect(data!.ip, '192.168.0.100');
@@ -65,20 +83,21 @@ void main() {
       expect(QrPairingParser.tryParse(''), isNull);
       expect(QrPairingParser.tryParse('   '), isNull);
       expect(QrPairingParser.tryParse('http://google.com'), isNull);
+      expect(QrPairingParser.tryParse('padlink://pair?ip=192.168.1.1'), isNull);
+      expect(QrPairingParser.tryParse('padlink://pair?pin=123456'), isNull);
+      expect(
+        QrPairingParser.tryParse('padlink://pair?ip=192.168.1.1&pin=12345'),
+        isNull,
+      );
+      expect(
+        QrPairingParser.tryParse('padlink://pair?ip=192.168.1.1&pin=abcdef'),
+        isNull,
+      );
+      expect(
+        QrPairingParser.tryParse('padlink://pair?ip=192.168.1.1&port=99999&pin=123456'),
+        isNull,
+      );
       expect(QrPairingParser.tryParse('pulgapp://pair?ip=192.168.1.1'), isNull);
-      expect(QrPairingParser.tryParse('pulgapp://pair?pin=123456'), isNull);
-      expect(
-        QrPairingParser.tryParse('pulgapp://pair?ip=192.168.1.1&pin=12345'),
-        isNull,
-      );
-      expect(
-        QrPairingParser.tryParse('pulgapp://pair?ip=192.168.1.1&pin=abcdef'),
-        isNull,
-      );
-      expect(
-        QrPairingParser.tryParse('pulgapp://pair?ip=192.168.1.1&port=99999&pin=123456'),
-        isNull,
-      );
       expect(QrPairingParser.tryParse('{"ip":"192.168.1.1"}'), isNull);
       expect(QrPairingParser.tryParse('not-a-qr-code'), isNull);
     });

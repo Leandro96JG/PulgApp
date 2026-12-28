@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="512" height="512" role="img" aria-label="PadLink">
+  <title>PadLink</title>
+  <!-- Machined warm-graphite hardware plate -->
+  <rect x="0" y="0" width="108" height="108" rx="24" fill="#181715"/>
+  <rect x="2" y="2" width="104" height="104" rx="22" fill="none" stroke="#312E29" stroke-width="2.5"/>
+  <!-- Hardware D-pad cross (bone white) with center pivot cutout -->
+  <g fill="#F2EFE9">
+    <rect x="25.50" y="51.75" width="42.00" height="15.50" rx="3.80"/>
+    <rect x="38.75" y="38.50" width="15.50" height="42.00" rx="3.80"/>
+  </g>
+  <circle cx="46.50" cy="59.50" r="4.60" fill="#181715"/>
+  <!-- Signal Amber core LED + wireless link arcs -->
+  <circle cx="46.50" cy="59.50" r="3.00" fill="#F47B20"/>
+  <g fill="none" stroke="#F47B20" stroke-width="4.80" stroke-linecap="round">
+    <path d="M60.00,37.00 A9.00,9.00 0 0 1 69.00,46.00"/>
+    <path d="M60.00,27.00 A19.00,19.00 0 0 1 79.00,46.00"/>
+  </g>
+</svg>

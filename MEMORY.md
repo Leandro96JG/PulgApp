@@ -59,7 +59,13 @@ Living memory, architectural decisions, and current state of the Pulgapp project
 - [x] **Servidor Console Dashboard & Couch Mode (WPF)**: Badges temáticos Xbox/DS4, monitor de entrada en vivo a 30 FPS sin saturación del Dispatcher, botón de vibración/ping por slot y modal Couch Mode para escaneo a distancia.
 - [x] **Release v1.0.0**: Tag y rama empujados a GitHub (`v1.0.0`), README moderno publicado y pipeline de CI/CD para compilación de ejecutables activo.
 - [x] **P5-06**: Verificación de áreas seguras, cutouts extremos y multitouch en teléfonos pequeños y tablets (Gate G5: PASS).
-- [ ] **Fase P6 (Siguiente Tarea)**: Empaquetado formal con instalador WiX, reglas de firewall y hardening de release (Gate G6).
+- [x] **PadLink v2.0.0 Rebrand, Anti-Slop UI & P6 Software Hardening**: Rebrand a **PadLink v2.0.0** (`PadLink.exe`, `app.padlink.controller`, `padlink://` con compatibilidad legacy `pulgapp://`, mDNS `_padlink._tcp`), diseño **Hardware Industrial Táctil** (`DESIGN.md`, tipografía SIL OFL `Space Grotesk` + `JetBrains Mono`), iconos adaptativos Android + ICO multi-resolución Windows, localización bilingüe automática ES/EN (`AUTO | ES | EN`), orientación inteligente móvil, migración silenciosa de `%LOCALAPPDATA%\Pulgapp\settings.json` a `%LOCALAPPDATA%\PadLink\settings.json`, detector de red Pública con banner de remediación, instalador WiX v5 (`5.0.2`, `PadLink-Setup-win-x64.msi`) con firewall `Private`/`LocalSubnet` (TCP `26760` / UDP `26761`), firma release obligatoria Android (fail-fast sin fallback debug), registro de `Pulgapp.Server.App.Tests` en `windows/Pulgapp.sln` (88 tests .NET + 106 tests Flutter = 194 total) y workflows de CI (`.github/workflows/ci.yml`) y Release (`.github/workflows/release.yml`).
+- [ ] **Gates Físicos Pendientes**: Gate **G3** (prueba física de 8 dispositivos 4×X360 + 4×DS4 en Pummel Party y carga de 2 horas) y Gate **G6** (instalación, upgrade, ejecución y desinstalación de `PadLink-Setup-win-x64.msi` en máquinas limpias Windows 10 y Windows 11).
+
+### ADR: Frontera de Rebrand PadLink v2.0.0
+- Se renombraron artefactos, UI, executable (`PadLink.exe`), `applicationId` (`app.padlink.controller`), esquema QR primario (`padlink://`), servicio mDNS (`_padlink._tcp`), Mutex/Pipe y ruta de settings (`%LOCALAPPDATA%\PadLink\settings.json`).
+- Se mantuvieron intactos `windows/Pulgapp.sln`, nombres `.csproj`, namespaces `Pulgapp.Server.*` y magic bytes UDP v1 `PULG` para preservar historial y compatibilidad de protocolo.
+- WiX se fijó en `5.0.2` (`.config/dotnet-tools.json`) porque `7.0.1` introduce el gate `WIX7015` de EULA OSMF en entornos automatizados.
 
 ---
 
@@ -90,6 +96,8 @@ Living memory, architectural decisions, and current state of the Pulgapp project
 - Tests unitarios y de widgets: `flutter test --no-pub`
 - Compilación debug APK: `flutter build apk --debug --no-pub`
 
-### Distribución y Empaquetado de Releases
-- Empaquetado Completo Local: `.\tools\package-release.ps1` (genera `Pulgapp-Server-win-x64.zip` y `Pulgapp-Android.apk` en `release/`)
-- GitHub Actions CI/CD: `.github/workflows/release.yml` compila ambos artefactos y publica en GitHub Releases al crear tags `v*.*.*` o manualmente vía `workflow_dispatch`.
+### Distribución y Empaquetado de Releases (PadLink v2.0.0)
+- Empaquetado Completo Local: `powershell -ExecutionPolicy Bypass -File tools/package-release.ps1` (genera `PadLink-Portable-win-x64.zip`, `PadLink-Setup-win-x64.msi` y `PadLink-Android.apk` firmado en `release/`).
+- CI de PR/Push: `.github/workflows/ci.yml` (`dotnet restore --locked-mode`, build & 88 tests Windows; `dart test`, `flutter analyze`, 106 tests Flutter).
+- GitHub Actions Release: `.github/workflows/release.yml` compila ZIP + MSI (WiX v5.0.2) y APK release firmado (requiere secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`) y publica en GitHub Releases al crear tags `v*` o vía `workflow_dispatch`.
+- Nunca subir `mobile/android/key.properties`, `mobile/android/keystore/`, `*.jks` ni `*.keystore` a Git.

@@ -29,13 +29,15 @@ If executable configuration conflicts with prose, stop and reconcile the documen
 
 ## Current Status
 
-- Current phase: `P5 - Product UX And Optional Feedback` (Complete) -> Proceeding to `P6 - Packaging And Release Hardening`
-- Next task: `P6-01` Publish the Windows host self-contained for `win-x64` as a folder, not single-file until native loading is proven
-- Last completed task: `P5-06` Verify safe areas and multitouch on small phones and tablets
+- Current phase: `P6 - Packaging And Release Hardening` (Software hardening complete; hardware gates G3 & G6 pending manual verification)
+- Next task: Execute manual clean-machine Windows 10/11 MSI verification (G6) and deferred 8-device Pummel Party matrix + 2-hour load run (G3)
+- Last completed task: PadLink v2.0.0 rebrand, Anti-Slop redesign, WiX v5 MSI + Private/LocalSubnet firewall, Public-network banner, release-signed APK config, and PR CI workflow
 - Blockers: Flutter doctor reports a non-blocking `0.0.0-unknown` version-metadata warning and that the Visual Studio Windows desktop workload is absent; neither is required for the Android client or the .NET WPF host.
 - Gate G0: PASS. Pummel Party accepts four X360 plus four DS4 virtual targets as eight independent players.
 - Gate G4: PASS. Automatic discovery and manual IPv4 fallback validated.
 - Gate G5: PASS. Safe areas, extreme cutouts, tablet ergonomics, profile recovery, and neutralization safety verified.
+- Gate G3: PENDING MANUAL HARDWARE VALIDATION (8-client 30-min load run passes; 2-hour run and full physical 4×X360 + 4×DS4 matrix deferred).
+- Gate G6: PENDING MANUAL HARDWARE VALIDATION (MSI, firewall table, Public-network detector, signed APK, and CI automated; clean Windows 10/11 install/upgrade/run/uninstall pending).
 - Branch exception: On `codex/defer-g3-physical-validation`, the project owner authorized P4 work before the remaining G3 physical compatibility matrix and two-hour load run. G3 remains deferred and must not be reported as passed or used as release evidence.
 
 ## Repository Shape
@@ -528,15 +530,16 @@ Gate `G5`: PASS. Safe areas, display cutouts, tablet ergonomics, schema recovery
 
 ## Phase P6: Packaging And Release Hardening
 
-- [ ] Publish the Windows host self-contained for `win-x64` as a folder, not single-file until native loading is proven.
-- [ ] Build a WiX installer and Private/LocalSubnet-only TCP and UDP firewall rules.
-- [ ] Detect a Public Windows network and explain remediation instead of opening Public access.
-- [ ] Keep ViGEmBus installation as an explicit prerequisite until redistribution licensing and upgrade behavior are reviewed.
-- [ ] Produce a signed Android APK.
-- [ ] Add CI for restore, formatting, build, unit tests, integration tests, and APK build.
-- [ ] Test install, upgrade, run, and uninstall on clean Windows 10 and Windows 11 systems.
+- [x] Publish the Windows host self-contained for `win-x64` as a folder (`-p:PublishSingleFile=false`), zipped as `release/PadLink-Portable-win-x64.zip`.
+- [x] Build a WiX v5 (`5.0.2`, pinned in `.config/dotnet-tools.json`) MSI installer (`windows/installer/PadLink.wxs` -> `release/PadLink-Setup-win-x64.msi`) with inbound TCP `26760` and UDP `26761` firewall rules scoped exclusively to `Profile="private"` and `Scope="localSubnet"`.
+- [x] Detect a Public Windows network (`NetworkProfileDetector`) and display a localized remediation banner linking to `ms-settings:network-status` instead of opening Public access.
+- [x] Keep ViGEmBus v1.22.0 installation as an explicit prerequisite with a startup driver-health banner and live re-check action.
+- [x] Produce a release-signed Android APK (`app.padlink.controller`, `release/PadLink-Android.apk`); fail loudly with `GradleException` when signing config is absent (zero debug fallback).
+- [x] Complete PadLink v2.0.0 rebrand, app icons/adaptive splash, bundled OFL fonts (`Space Grotesk` + `JetBrains Mono`), Hardware Industrial Táctil redesign (`DESIGN.md`), and bilingual ES/EN localization.
+- [x] Add formal PR/push CI workflow (`.github/workflows/ci.yml`) and release workflow (`.github/workflows/release.yml`) for Windows restore/build/test, MSI/ZIP packaging, Flutter analyze/test, and signed APK release publishing.
+- [ ] Test install, upgrade, run, and uninstall of `PadLink-Setup-win-x64.msi` on clean Windows 10 and Windows 11 systems.
 
-Gate `G6`: clean-machine installation and the release checklist in `docs/acceptance.md` pass.
+Gate `G6`: PENDING MANUAL HARDWARE VALIDATION — software hardening, CI, MSI build/firewall-table inspection, and signed APK packaging pass; clean-machine Windows 10/11 install/upgrade/uninstall and the release checklist in `docs/acceptance.md` remain pending manual verification. Gate `G3` (2-hour 8-client load run and physical 4×X360 + 4×DS4 matrix) also remains pending manual verification.
 
 ## Deferred Until After V1
 

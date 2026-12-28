@@ -10,7 +10,7 @@ abstract final class ServerDiscovery {
     await _channel.invokeMethod<void>('acquire');
     try {
       await client.start();
-      await for (final ptr in client.lookup<PtrResourceRecord>(ResourceRecordQuery.serverPointer('_pulgapp._tcp.local')).timeout(const Duration(seconds: 3))) {
+      await for (final ptr in client.lookup<PtrResourceRecord>(ResourceRecordQuery.serverPointer('_padlink._tcp.local')).timeout(const Duration(seconds: 3))) {
         await for (final srv in client.lookup<SrvResourceRecord>(ResourceRecordQuery.service(ptr.domainName))) {
           await for (final ip in client.lookup<IPAddressResourceRecord>(ResourceRecordQuery.addressIPv4(srv.target))) {
             found[ip.address.address] = DiscoveredServer(ptr.domainName, ip.address.address);

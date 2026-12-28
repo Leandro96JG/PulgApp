@@ -11,6 +11,7 @@ final class ClientPreferences {
   static const _endpointKey = 'last-endpoint';
   static const _pinKey = 'last-pin';
   static const _profilesKey = 'controller-profiles-v1';
+  static const _languageKey = 'app-language';
   static const _channel = MethodChannel('pulgapp/preferences');
   final Map<String, String> _values;
 
@@ -46,6 +47,28 @@ final class ClientPreferences {
   String? get lastEndpoint => _values[_endpointKey];
 
   String? get lastPin => _values[_pinKey];
+
+  String get language {
+    final value = _values[_languageKey]?.toLowerCase();
+    return switch (value) {
+      'es' => 'es',
+      'en' => 'en',
+      _ => 'auto',
+    };
+  }
+
+  Future<void> saveLanguage(String language) async {
+    final normalized = switch (language.toLowerCase()) {
+      'es' => 'es',
+      'en' => 'en',
+      _ => 'auto',
+    };
+    _values[_languageKey] = normalized;
+    await _channel.invokeMethod<void>('setString', {
+      'key': _languageKey,
+      'value': normalized,
+    });
+  }
 
   ControllerProfileLibrary get controllerProfiles =>
       ControllerProfileLibrary.decode(_values[_profilesKey]);

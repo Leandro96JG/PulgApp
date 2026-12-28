@@ -17,6 +17,10 @@ release/
 # Android and local machine files
 android/.gradle/
 android/local.properties
+mobile/android/key.properties
+mobile/android/keystore/
+*.jks
+*.keystore
 *.iml
 .idea/
 

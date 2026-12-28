@@ -1,0 +1,68 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:fw="http://wixtoolset.org/schemas/v4/wxs/firewall">
+
+  <Package Name="PadLink"
+           Manufacturer="PadLink"
+           Version="2.0.0.0"
+           UpgradeCode="7B6C82B3-5A91-4E42-9C71-4A1E6A58F200"
+           Scope="perMachine"
+           Language="1033">
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="PadLinkIcon.exe" SourceFile="$(sys.SOURCEFILEDIR)..\src\Pulgapp.Server.App\Resources\PadLink.ico" />
+    <Property Id="ARPPRODUCTICON" Value="PadLinkIcon.exe" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/nefarius/ViGEmBus/releases/tag/v1.22.0" />
+
+    <StandardDirectory Id="ProgramFiles6432Folder">
+      <Directory Id="INSTALLFOLDER" Name="PadLink" />
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="PadLinkMenuFolder" Name="PadLink" />
+    </StandardDirectory>
+
+    <Feature Id="MainFeature" Title="PadLink" Level="1">
+      <ComponentGroupRef Id="PadLinkFiles" />
+      <ComponentRef Id="PadLinkMainExecutable" />
+    </Feature>
+
+  </Package>
+
+  <Fragment>
+    <ComponentGroup Id="PadLinkFiles" Directory="INSTALLFOLDER">
+      <Files Include="$(var.PublishDir)\**">
+        <Exclude Files="$(var.PublishDir)\PadLink.exe" />
+      </Files>
+    </ComponentGroup>
+
+    <Component Id="PadLinkMainExecutable" Directory="INSTALLFOLDER" Bitness="always64" Guid="C8F4B8D7-6E2A-4D1F-A95B-1E7C3B284601">
+      <File Id="PadLinkExe" Source="$(var.PublishDir)\PadLink.exe" KeyPath="yes">
+        <Shortcut Id="PadLinkStartMenuShortcut"
+                  Directory="PadLinkMenuFolder"
+                  Name="PadLink"
+                  Description="PadLink LAN Virtual Gamepad Host"
+                  Icon="PadLinkIcon.exe"
+                  Advertise="yes" />
+        <fw:FirewallException Id="PadLinkTcpInboundPrivate"
+                              Name="PadLink LAN Control (TCP 26760)"
+                              Description="Allows inbound PadLink pairing and WebSocket control from the local private subnet."
+                              Protocol="tcp"
+                              Port="26760"
+                              Profile="private"
+                              Scope="localSubnet"
+                              IgnoreFailure="no" />
+        <fw:FirewallException Id="PadLinkUdpInboundPrivate"
+                              Name="PadLink LAN Input (UDP 26761)"
+                              Description="Allows inbound PadLink UDP input snapshots from the local private subnet."
+                              Protocol="udp"
+                              Port="26761"
+                              Profile="private"
+                              Scope="localSubnet"
+                              IgnoreFailure="no" />
+      </File>
+    </Component>
+  </Fragment>
+
+</Wix>

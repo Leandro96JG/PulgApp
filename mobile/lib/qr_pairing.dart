@@ -32,6 +32,8 @@ final class QrPairingData {
 }
 
 abstract final class QrPairingParser {
+  static const String scheme = 'padlink';
+  static const String legacyScheme = 'pulgapp';
   static final RegExp _pinRegex = RegExp(r'^\d{6}$');
 
   static QrPairingData? tryParse(String? raw) {
@@ -39,9 +41,12 @@ abstract final class QrPairingParser {
     final trimmed = raw.trim();
     if (trimmed.isEmpty) return null;
 
-    // 1. Try URI: pulgapp://pair?... or pulgapp://connect?...
+    // 1. Try URI: padlink://pair?... or legacy pulgapp://pair?... (also /connect)
     final uri = Uri.tryParse(trimmed);
-    if (uri != null && uri.hasScheme && uri.scheme.toLowerCase() == 'pulgapp') {
+    final normalizedScheme = uri?.scheme.toLowerCase();
+    if (uri != null &&
+        uri.hasScheme &&
+        (normalizedScheme == scheme || normalizedScheme == legacyScheme)) {
       final q = uri.queryParameters;
       final ip = q['ip']?.trim();
       final pin = q['pin']?.trim();

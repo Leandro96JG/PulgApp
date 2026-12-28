@@ -66,7 +66,7 @@ void main() {
       ),
     ));
 
-    expect(find.text('Xbox'), findsWidgets);
+    expect(find.text('X360'), findsWidgets);
     await tester.tap(find.byType(PopupMenuButton<String>).first);
     await tester.pumpAndSettle();
 
@@ -79,7 +79,7 @@ void main() {
     await tester.tap(find.text('Save settings'));
     await tester.pumpAndSettle();
 
-    expect(find.text('PS4'), findsWidgets);
+    expect(find.text('DS4'), findsWidgets);
     expect(preferences.controllerProfiles.selected.controllerType.name, 'ds4');
     expect(storage['controller-profiles-v1'], isNotNull);
     expect(storage['controller-profiles-v1'], contains('ds4'));

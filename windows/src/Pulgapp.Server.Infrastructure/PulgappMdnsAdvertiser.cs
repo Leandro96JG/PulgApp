@@ -12,7 +12,7 @@ public sealed class PulgappMdnsAdvertiser : IDisposable
     public void Start(string serverName, int tcpPort, string serverId, IEnumerable<IPAddress> addresses)
     {
         Stop();
-        _profile = new ServiceProfile($"{serverName} ({serverId[..8]})", "_pulgapp._tcp", checked((ushort)tcpPort), addresses);
+        _profile = new ServiceProfile($"{serverName} ({serverId[..8]})", "_padlink._tcp", checked((ushort)tcpPort), addresses);
         _profile.AddProperty("v", "1");
         _profile.AddProperty("id", serverId);
         _discovery.Advertise(_profile);

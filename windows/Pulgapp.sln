@@ -29,6 +29,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Pulgapp.DriverDiagnostics",
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Pulgapp.LoadGenerator", "tools\Pulgapp.LoadGenerator\Pulgapp.LoadGenerator.csproj", "{0D6BBB99-B808-47B2-80B7-03977FD759E4}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Pulgapp.Server.App.Tests", "tests\Pulgapp.Server.App.Tests\Pulgapp.Server.App.Tests.csproj", "{FF34CEC5-DFB7-4C11-94A8-27FE0E075E8A}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -159,6 +161,18 @@ Global
 		{0D6BBB99-B808-47B2-80B7-03977FD759E4}.Release|x64.Build.0 = Release|x64
 		{0D6BBB99-B808-47B2-80B7-03977FD759E4}.Release|x86.ActiveCfg = Release|Any CPU
 		{0D6BBB99-B808-47B2-80B7-03977FD759E4}.Release|x86.Build.0 = Release|Any CPU
+		{FF34CEC5-DFB7-4C11-94A8-27FE0E075E8A}.Debug|Any CPU.ActiveCfg = Debug|x64
+		{FF34CEC5-DFB7-4C11-94A8-27FE0E075E8A}.Debug|Any CPU.Build.0 = Debug|x64
+		{FF34CEC5-DFB7-4C11-94A8-27FE0E075E8A}.Debug|x64.ActiveCfg = Debug|x64
+		{FF34CEC5-DFB7-4C11-94A8-27FE0E075E8A}.Debug|x64.Build.0 = Debug|x64
+		{FF34CEC5-DFB7-4C11-94A8-27FE0E075E8A}.Debug|x86.ActiveCfg = Debug|x64
+		{FF34CEC5-DFB7-4C11-94A8-27FE0E075E8A}.Debug|x86.Build.0 = Debug|x64
+		{FF34CEC5-DFB7-4C11-94A8-27FE0E075E8A}.Release|Any CPU.ActiveCfg = Release|x64
+		{FF34CEC5-DFB7-4C11-94A8-27FE0E075E8A}.Release|Any CPU.Build.0 = Release|x64
+		{FF34CEC5-DFB7-4C11-94A8-27FE0E075E8A}.Release|x64.ActiveCfg = Release|x64
+		{FF34CEC5-DFB7-4C11-94A8-27FE0E075E8A}.Release|x64.Build.0 = Release|x64
+		{FF34CEC5-DFB7-4C11-94A8-27FE0E075E8A}.Release|x86.ActiveCfg = Release|x64
+		{FF34CEC5-DFB7-4C11-94A8-27FE0E075E8A}.Release|x86.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -174,5 +188,6 @@ Global
 		{C687B1E3-EAA6-439B-86A8-342B954BAA81} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{19BE79F7-59C7-4E3F-9012-06D0EEEDD8EB} = {07C2787E-EAC7-C090-1BA3-A61EC2A24D84}
 		{0D6BBB99-B808-47B2-80B7-03977FD759E4} = {07C2787E-EAC7-C090-1BA3-A61EC2A24D84}
+		{FF34CEC5-DFB7-4C11-94A8-27FE0E075E8A} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 EndGlobal

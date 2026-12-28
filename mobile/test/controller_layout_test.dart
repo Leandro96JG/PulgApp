@@ -656,7 +656,7 @@ void main() {
         home: ControllerTestPadPage(profile: profile),
       ),
     );
-    expect(find.text('Exit Test Pad (Test Pad Profile)'), findsOneWidget);
+    expect(find.text('Exit · Test Pad Profile'), findsOneWidget);
     final a = await tester.startGesture(tester.getCenter(control('A')));
     await tester.pump();
     expect(find.textContaining('Active: A'), findsOneWidget);
@@ -675,10 +675,10 @@ void main() {
     final model = GamepadInputModel();
     await showController(tester, model, controllerType: ControllerType.ds4);
 
-    expect(find.text('✕'), findsOneWidget);
-    expect(find.text('○'), findsOneWidget);
-    expect(find.text('□'), findsOneWidget);
-    expect(find.text('△'), findsOneWidget);
+    expect(find.byKey(const ValueKey('ds4-symbol-a')), findsOneWidget);
+    expect(find.byKey(const ValueKey('ds4-symbol-b')), findsOneWidget);
+    expect(find.byKey(const ValueKey('ds4-symbol-x')), findsOneWidget);
+    expect(find.byKey(const ValueKey('ds4-symbol-y')), findsOneWidget);
     expect(find.text('L1'), findsOneWidget);
     expect(find.text('R1'), findsOneWidget);
     expect(find.text('L2'), findsOneWidget);
@@ -701,8 +701,8 @@ void main() {
         home: ControllerTestPadPage(profile: profile),
       ),
     );
-    expect(find.text('Exit Test Pad (PS4 Profile)'), findsOneWidget);
-    expect(find.text('✕'), findsOneWidget);
+    expect(find.text('Exit · PS4 Profile'), findsOneWidget);
+    expect(find.byKey(const ValueKey('ds4-symbol-a')), findsOneWidget);
     final cross = await tester.startGesture(tester.getCenter(control('A')));
     await tester.pump();
     expect(find.textContaining('Active: ✕'), findsOneWidget);

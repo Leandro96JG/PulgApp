@@ -7,50 +7,91 @@ import 'app_haptics.dart';
 import 'client_preferences.dart';
 import 'controller/profile_manager_page.dart';
 import 'controller/test_pad_page.dart';
-import 'controller_profile.dart';
-import 'controller_connection.dart';
-import 'gamepad_input_model.dart';
 import 'controller/touch_controller.dart';
+import 'controller_connection.dart';
+import 'controller_profile.dart';
+import 'gamepad_input_model.dart';
+import 'l10n/app_strings.dart';
+import 'orientation_controller.dart';
 import 'protocol.dart';
 import 'qr_pairing.dart';
 import 'qr_scanner_page.dart';
 import 'server_discovery.dart';
+import 'theme/padlink_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  OrientationController.applyPairingMode();
   final preferences = await ClientPreferences.load();
   runApp(PulgappApp(preferences: preferences));
 }
 
-final class PulgappApp extends StatelessWidget {
+final class PulgappApp extends StatefulWidget {
   const PulgappApp({super.key, required this.preferences});
 
   final ClientPreferences preferences;
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'Pulgapp',
-    theme: ThemeData(
-      brightness: Brightness.dark,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color(0xff75e6b0),
-        brightness: Brightness.dark,
-        surface: const Color(0xff11161c),
+  State<PulgappApp> createState() => _PulgappAppState();
+}
+
+final class _PulgappAppState extends State<PulgappApp>
+    with WidgetsBindingObserver {
+  late String _language;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _language = widget.preferences.language;
+  }
+
+  @override
+  void didChangeLocales(List<Locale>? locales) {
+    if (AppLanguageMode.fromCode(_language) == AppLanguageMode.auto) {
+      setState(() {});
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  void _handleLanguageChanged(String language) {
+    if (_language != language) {
+      setState(() => _language = language);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppStrings.resolve(_language);
+    return AppStringsScope(
+      strings: strings,
+      child: MaterialApp(
+        title: strings.appName,
+        debugShowCheckedModeBanner: false,
+        theme: buildPadLinkTheme(),
+        home: ConnectPage(
+          preferences: widget.preferences,
+          onLanguageChanged: _handleLanguageChanged,
+        ),
       ),
-      scaffoldBackgroundColor: const Color(0xff0b0e12),
-      cardTheme: const CardThemeData(
-        color: Color(0xff161d24),
-        elevation: 0,
-      ),
-      useMaterial3: true,
-    ),
-    home: ConnectPage(preferences: preferences),
-  );
+    );
+  }
 }
 
 final class ConnectPage extends StatefulWidget {
-  const ConnectPage({super.key, required this.preferences});
+  const ConnectPage({
+    super.key,
+    required this.preferences,
+    this.onLanguageChanged,
+  });
+
   final ClientPreferences preferences;
+  final ValueChanged<String>? onLanguageChanged;
 
   @override
   State<ConnectPage> createState() => _ConnectPageState();
@@ -59,17 +100,21 @@ final class ConnectPage extends StatefulWidget {
 final class _ConnectPageState extends State<ConnectPage> {
   late final TextEditingController _endpoint;
   late final TextEditingController _pin;
+  late String _language;
   bool _showPin = true;
   String? _error;
   String? _endpointError;
   String? _pinError;
   bool _connecting = false;
   bool _discovering = false;
+  List<DiscoveredServer> _discoveredServers = const [];
   late ControllerProfileLibrary _profiles;
 
   @override
   void initState() {
     super.initState();
+    OrientationController.applyPairingMode();
+    _language = widget.preferences.language;
     _endpoint = TextEditingController(
       text: widget.preferences.lastEndpoint ?? '',
     );
@@ -86,9 +131,21 @@ final class _ConnectPageState extends State<ConnectPage> {
     super.dispose();
   }
 
+  AppStrings get _strings => AppStrings.resolve(_language);
+
+  AppLanguageMode get _languageMode => AppLanguageMode.fromCode(_language);
+
+  Future<void> _cycleLanguage() async {
+    final next = _languageMode.next.code;
+    setState(() => _language = next);
+    await widget.preferences.saveLanguage(next);
+    widget.onLanguageChanged?.call(next);
+  }
+
   Future<void> _connect() async {
-    final endpointError = _validateEndpoint(_endpoint.text);
-    final pinError = _validatePin(_pin.text);
+    final strings = _strings;
+    final endpointError = _validateEndpoint(_endpoint.text, strings);
+    final pinError = _validatePin(_pin.text, strings);
     if (endpointError != null || pinError != null) {
       setState(() {
         _endpointError = endpointError;
@@ -105,7 +162,7 @@ final class _ConnectPageState extends State<ConnectPage> {
     });
     final connection = ControllerConnection(
       clientId: widget.preferences.clientId,
-      clientName: 'Pulgapp phone',
+      clientName: 'PadLink Mobile',
       saveEndpoint: widget.preferences.saveEndpoint,
     );
     try {
@@ -118,9 +175,12 @@ final class _ConnectPageState extends State<ConnectPage> {
       if (!mounted) return;
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) => ControllerPage(
-            connection: connection,
-            profile: _profiles.selected,
+          builder: (_) => AppStringsScope(
+            strings: _strings,
+            child: ControllerPage(
+              connection: connection,
+              profile: _profiles.selected,
+            ),
           ),
         ),
       );
@@ -133,6 +193,7 @@ final class _ConnectPageState extends State<ConnectPage> {
   }
 
   Future<void> _discover() async {
+    final strings = _strings;
     setState(() {
       _discovering = true;
       _error = null;
@@ -141,10 +202,9 @@ final class _ConnectPageState extends State<ConnectPage> {
     try {
       final servers = await ServerDiscovery.find();
       if (!mounted) return;
+      setState(() => _discoveredServers = servers);
       if (servers.isEmpty) {
-        setState(
-          () => _error = 'No servers found. Enter the IPv4 address manually.',
-        );
+        setState(() => _error = strings.noServersError);
         return;
       }
       if (servers.length == 1) {
@@ -154,66 +214,42 @@ final class _ConnectPageState extends State<ConnectPage> {
         });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Found server: ${servers.first.host}'),
+            content: Text(strings.foundServerSnack(servers.first.host)),
             duration: const Duration(seconds: 2),
           ),
         );
-      } else {
-        final chosen = await showModalBottomSheet<DiscoveredServer>(
-          context: context,
-          builder: (sheetContext) => SafeArea(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Text(
-                    'Available servers (${servers.length})',
-                    style: Theme.of(sheetContext).textTheme.titleMedium,
-                  ),
-                ),
-                Flexible(
-                  child: ListView.builder(
-                    shrinkWrap: true,
-                    itemCount: servers.length,
-                    itemBuilder: (context, index) {
-                      final server = servers[index];
-                      return ListTile(
-                        leading: const Icon(Icons.sports_esports_rounded),
-                        title: Text(server.host),
-                        subtitle: Text(server.name),
-                        onTap: () => Navigator.of(sheetContext).pop(server),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-        if (mounted && chosen != null) {
-          setState(() {
-            _endpoint.text = chosen.host;
-            _endpointError = null;
-          });
-        }
       }
     } catch (_) {
       if (mounted) {
-        setState(
-          () => _error =
-              'Server search failed. Check Wi-Fi and enter the address manually.',
-        );
+        setState(() => _error = strings.discoveryFailedError);
       }
     } finally {
       if (mounted) setState(() => _discovering = false);
     }
   }
 
+  void _selectServer(DiscoveredServer server) {
+    setState(() {
+      _endpoint.text = server.host;
+      _endpointError = null;
+      _error = null;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(_strings.foundServerSnack(server.host)),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
   Future<void> _scanQr() async {
     final result = await Navigator.of(context).push<QrPairingData>(
-      MaterialPageRoute(builder: (_) => const QrScannerPage()),
+      MaterialPageRoute(
+        builder: (_) => AppStringsScope(
+          strings: _strings,
+          child: const QrScannerPage(),
+        ),
+      ),
     );
     if (!mounted || result == null) return;
     setState(() {
@@ -225,7 +261,7 @@ final class _ConnectPageState extends State<ConnectPage> {
     });
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Scanned QR code: ${result.endpoint}'),
+        content: Text(_strings.scannedQrSnack(result.endpoint)),
         duration: const Duration(seconds: 2),
       ),
     );
@@ -235,9 +271,12 @@ final class _ConnectPageState extends State<ConnectPage> {
   Future<void> _manageProfiles() async {
     final result = await Navigator.of(context).push<ControllerProfileLibrary>(
       MaterialPageRoute(
-        builder: (_) => ProfileManagerPage(
-          preferences: widget.preferences,
-          initialProfiles: _profiles,
+        builder: (_) => AppStringsScope(
+          strings: _strings,
+          child: ProfileManagerPage(
+            preferences: widget.preferences,
+            initialProfiles: _profiles,
+          ),
         ),
       ),
     );
@@ -247,7 +286,10 @@ final class _ConnectPageState extends State<ConnectPage> {
   Future<void> _openTestPad() async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => ControllerTestPadPage(profile: _profiles.selected),
+        builder: (_) => AppStringsScope(
+          strings: _strings,
+          child: ControllerTestPadPage(profile: _profiles.selected),
+        ),
       ),
     );
   }
@@ -279,363 +321,769 @@ final class _ConnectPageState extends State<ConnectPage> {
     }
   }
 
-  String? _validateEndpoint(String value) {
+  String? _validateEndpoint(String value, AppStrings strings) {
     final host = value.trim().replaceFirst(RegExp(r'^https?://'), '');
     if (host.isEmpty || host.contains('/') || host.contains(':')) {
-      return 'Enter an IPv4 address or hostname.';
+      return strings.invalidEndpointError;
     }
     return null;
   }
 
-  String? _validatePin(String value) =>
-      RegExp(r'^\d{6}$').hasMatch(value) ? null : 'Enter the six-digit PIN.';
+  String? _validatePin(String value, AppStrings strings) =>
+      RegExp(r'^\d{6}$').hasMatch(value) ? null : strings.invalidPinError;
 
   void _showConnectionError(Object error) {
+    final strings = _strings;
     final detail = error.toString().toLowerCase();
     setState(() {
       if (detail.contains('pin')) {
-        _pinError = 'The server rejected this PIN.';
+        _pinError = strings.rejectedPinError;
         _error = null;
       } else if (detail.contains('socket') ||
           detail.contains('host') ||
           detail.contains('timed out') ||
           detail.contains('connection refused')) {
-        _endpointError = 'Could not reach this server on the local network.';
+        _endpointError = strings.unreachableServerError;
         _error = null;
       } else if (detail.contains('virtual controller')) {
-        _error =
-            'Windows could not create the controller. Check the PC driver and try again.';
+        _error = strings.driverFailureError;
       } else {
-        _error = 'Connection failed. Check the server and try again.';
+        _error = strings.genericConnectionError;
       }
     });
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    resizeToAvoidBottomInset: true,
-    body: SafeArea(
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final landscapeForm = constraints.maxWidth >= 560;
-          final compact = constraints.maxHeight < 420;
-          final horizontalPadding = landscapeForm ? 20.0 : 16.0;
-          final verticalPadding = compact ? 10.0 : 20.0;
-          final endpointField = TextField(
-            key: const ValueKey('endpoint-field'),
-            controller: _endpoint,
-            autocorrect: false,
-            enableSuggestions: false,
-            keyboardType: TextInputType.url,
-            textInputAction: TextInputAction.next,
-            onChanged: (_) {
-              if (_endpointError != null || _error != null) {
-                setState(() {
-                  _endpointError = null;
-                  _error = null;
-                });
-              }
-            },
-            decoration: _fieldDecoration(
-              context,
-              label: 'Windows IP or hostname',
-              hint: '192.168.1.42',
-              icon: Icons.lan_outlined,
-              error: _endpointError,
-              compact: compact,
-              suffix: IconButton(
-                icon: Icon(
-                  Icons.content_paste_rounded,
-                  size: compact ? 18 : 20,
+  Widget build(BuildContext context) {
+    final strings = _strings;
+    return AppStringsScope(
+      strings: strings,
+      child: Scaffold(
+        backgroundColor: PadLinkColors.bgBase,
+        resizeToAvoidBottomInset: true,
+        body: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final width = constraints.maxWidth;
+              final height = constraints.maxHeight;
+              final isTabletSplit = width >= 820;
+              final landscapeFields = width >= 560 && !isTabletSplit;
+              final compact = height < 420;
+              final hPad = width >= 560 ? 20.0 : 16.0;
+              final vPad = compact ? 10.0 : 18.0;
+
+              final endpointField = TextField(
+                key: const ValueKey('endpoint-field'),
+                controller: _endpoint,
+                autocorrect: false,
+                enableSuggestions: false,
+                keyboardType: TextInputType.url,
+                textInputAction: TextInputAction.next,
+                style: PadLinkTypography.mono(
+                  fontSize: compact ? 13 : 14,
+                  fontWeight: FontWeight.w500,
                 ),
-                tooltip: 'Paste address',
-                onPressed: _pasteToEndpoint,
-              ),
-            ),
-          );
-          final pinField = TextField(
-            key: const ValueKey('pin-field'),
-            controller: _pin,
-            obscureText: !_showPin,
-            keyboardType: TextInputType.number,
-            textInputAction: TextInputAction.done,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            maxLength: 6,
-            style: const TextStyle(
-              fontFamily: 'monospace',
-              letterSpacing: 2.0,
-              fontWeight: FontWeight.w600,
-            ),
-            onSubmitted: (_) {
-              if (!_connecting) _connect();
-            },
-            onChanged: (_) {
-              if (_pinError != null || _error != null) {
-                setState(() {
-                  _pinError = null;
-                  _error = null;
-                });
-              }
-            },
-            decoration: _fieldDecoration(
-              context,
-              label: 'Six-digit PIN',
-              hint: '000000',
-              icon: Icons.dialpad_rounded,
-              error: _pinError,
-              compact: compact,
-              suffix: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
+                onChanged: (_) {
+                  if (_endpointError != null || _error != null) {
+                    setState(() {
+                      _endpointError = null;
+                      _error = null;
+                    });
+                  }
+                },
+                decoration: _fieldDecoration(
+                  label: strings.endpointLabel,
+                  hint: strings.endpointHint,
+                  icon: Icons.lan_outlined,
+                  error: _endpointError,
+                  compact: compact,
+                  suffix: IconButton(
                     icon: Icon(
                       Icons.content_paste_rounded,
                       size: compact ? 18 : 20,
+                      color: PadLinkColors.textSecondary,
                     ),
-                    tooltip: 'Paste PIN',
-                    onPressed: _pasteToPin,
+                    tooltip: strings.pasteAddressTooltip,
+                    onPressed: _pasteToEndpoint,
                   ),
-                  IconButton(
-                    key: const ValueKey('toggle-pin-visibility'),
-                    icon: Icon(
-                      _showPin
-                          ? Icons.visibility_off_rounded
-                          : Icons.visibility_rounded,
-                      size: compact ? 18 : 20,
-                    ),
-                    tooltip: _showPin ? 'Hide PIN' : 'Show PIN',
-                    onPressed: () => setState(() => _showPin = !_showPin),
-                  ),
-                ],
-              ),
-            ).copyWith(counterText: ''),
-          );
-          return SingleChildScrollView(
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: EdgeInsets.fromLTRB(
-              horizontalPadding,
-              verticalPadding,
-              horizontalPadding,
-              verticalPadding + MediaQuery.viewInsetsOf(context).bottom,
-            ),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: constraints.maxHeight - verticalPadding * 2,
-              ),
-              child: Center(
-                child: ConstrainedBox(
-                  key: const ValueKey('pairing-panel'),
-                  constraints: const BoxConstraints(maxWidth: 760),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                ),
+              );
+
+              final pinField = TextField(
+                key: const ValueKey('pin-field'),
+                controller: _pin,
+                obscureText: !_showPin,
+                keyboardType: TextInputType.number,
+                textInputAction: TextInputAction.done,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                maxLength: 6,
+                style: PadLinkTypography.mono(
+                  fontSize: compact ? 14 : 15,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 3.0,
+                ),
+                onSubmitted: (_) {
+                  if (!_connecting) _connect();
+                },
+                onChanged: (_) {
+                  if (_pinError != null || _error != null) {
+                    setState(() {
+                      _pinError = null;
+                      _error = null;
+                    });
+                  }
+                },
+                decoration: _fieldDecoration(
+                  label: strings.pinLabel,
+                  hint: strings.pinHint,
+                  icon: Icons.dialpad_rounded,
+                  error: _pinError,
+                  compact: compact,
+                  suffix: Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      _buildHeader(context, compact),
-                      SizedBox(height: compact ? 8 : 16),
-                      _buildProfileCard(context, compact),
-                      SizedBox(height: compact ? 8 : 16),
-                      if (landscapeForm)
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(child: endpointField),
-                            const SizedBox(width: 12),
-                            Expanded(child: pinField),
-                          ],
-                        )
-                      else ...[
-                        endpointField,
-                        const SizedBox(height: 12),
-                        pinField,
-                      ],
-                      if (_error case final error?) ...[
-                        const SizedBox(height: 10),
-                        Semantics(
-                          liveRegion: true,
-                          child: Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.errorContainer,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.error_outline_rounded,
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.onErrorContainer,
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    error,
-                                    style: TextStyle(
-                                      color: Theme.of(
-                                        context,
-                                      ).colorScheme.onErrorContainer,
-                                    ),
-                                  ),
-                                ),
-                              ],
+                      IconButton(
+                        icon: Icon(
+                          Icons.content_paste_rounded,
+                          size: compact ? 18 : 20,
+                          color: PadLinkColors.textSecondary,
+                        ),
+                        tooltip: strings.pastePinTooltip,
+                        onPressed: _pasteToPin,
+                      ),
+                      IconButton(
+                        key: const ValueKey('toggle-pin-visibility'),
+                        icon: Icon(
+                          _showPin
+                              ? Icons.visibility_off_rounded
+                              : Icons.visibility_rounded,
+                          size: compact ? 18 : 20,
+                          color: PadLinkColors.textSecondary,
+                        ),
+                        tooltip: _showPin
+                            ? strings.hidePinTooltip
+                            : strings.showPinTooltip,
+                        onPressed: () => setState(() => _showPin = !_showPin),
+                      ),
+                    ],
+                  ),
+                ).copyWith(counterText: ''),
+              );
+
+              final errorBanner = _error == null
+                  ? null
+                  : Semantics(
+                      liveRegion: true,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF2F1517),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: PadLinkColors.ledDanger.withValues(
+                              alpha: 0.7,
                             ),
                           ),
                         ),
-                      ],
-                      SizedBox(height: compact ? 10 : 16),
-                      _buildActionButtons(context, landscapeForm, compact),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    ),
-  );
+                        child: Row(
+                          children: [
+                            const HardwareLedDot(
+                              color: PadLinkColors.ledDanger,
+                              size: 7,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                _error!,
+                                style: const TextStyle(
+                                  color: Color(0xFFFFC2C4),
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
 
-  Widget _buildHeader(BuildContext context, bool compact) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    return Row(
-      children: [
-        Container(
-          width: compact ? 38 : 46,
-          height: compact ? 38 : 46,
-          decoration: BoxDecoration(
-            color: colorScheme.primaryContainer,
-            borderRadius: BorderRadius.circular(12),
-            boxShadow: [
-              BoxShadow(
-                color: colorScheme.primary.withAlpha(40),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Icon(
-            Icons.sports_esports_rounded,
-            color: colorScheme.onPrimaryContainer,
-            size: compact ? 22 : 26,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
-                runSpacing: 2,
-                children: [
-                  Text(
-                    'PULGAPP',
-                    style: (compact
-                            ? theme.textTheme.titleMedium
-                            : theme.textTheme.headlineSmall)
-                        ?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 1.2,
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: colorScheme.primary.withAlpha(30),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(
-                        color: colorScheme.primary.withAlpha(80),
-                      ),
-                    ),
-                    child: Text(
-                      'Wi-Fi LAN',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: colorScheme.primary,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              Text(
-                'Pair over your local network',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+              final header = _buildHeader(strings, compact);
+              final profileCard = _buildProfileCard(strings, compact);
+              final scanQrButton = _buildScanQrButton(strings, compact);
+              final discoverButton = _buildDiscoverButton(strings, compact);
+              final connectButton = _buildConnectButton(strings, compact);
+              final discoveredList = _discoveredServers.isEmpty
+                  ? null
+                  : _buildDiscoveredServers(strings);
+
+              return SingleChildScrollView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: EdgeInsets.fromLTRB(
+                  hPad,
+                  vPad,
+                  hPad,
+                  vPad + MediaQuery.viewInsetsOf(context).bottom,
                 ),
-              ),
-            ],
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: (height - vPad * 2).clamp(0.0, double.infinity),
+                  ),
+                  child: Center(
+                    child: ConstrainedBox(
+                      key: const ValueKey('pairing-panel'),
+                      constraints: BoxConstraints(
+                        maxWidth: isTabletSplit ? 980 : 760,
+                      ),
+                      child: isTabletSplit
+                          ? _buildTabletLayout(
+                              strings: strings,
+                              header: header,
+                              scanQrButton: scanQrButton,
+                              discoverButton: discoverButton,
+                              discoveredList: discoveredList,
+                              profileCard: profileCard,
+                              endpointField: endpointField,
+                              pinField: pinField,
+                              connectButton: connectButton,
+                              errorBanner: errorBanner,
+                              compact: compact,
+                            )
+                          : landscapeFields
+                          ? _buildCompactLandscapeLayout(
+                              strings: strings,
+                              header: header,
+                              scanQrButton: scanQrButton,
+                              discoverButton: discoverButton,
+                              discoveredList: discoveredList,
+                              profileCard: profileCard,
+                              endpointField: endpointField,
+                              pinField: pinField,
+                              connectButton: connectButton,
+                              errorBanner: errorBanner,
+                              compact: compact,
+                            )
+                          : _buildPortraitLayout(
+                              strings: strings,
+                              header: header,
+                              scanQrButton: scanQrButton,
+                              discoverButton: discoverButton,
+                              discoveredList: discoveredList,
+                              profileCard: profileCard,
+                              endpointField: endpointField,
+                              pinField: pinField,
+                              connectButton: connectButton,
+                              errorBanner: errorBanner,
+                            ),
+                    ),
+                  ),
+                ),
+              );
+            },
           ),
         ),
-        IconButton.filledTonal(
-          icon: const Icon(Icons.gamepad_outlined),
-          tooltip: 'Offline Test Pad',
-          onPressed: _connecting ? null : _openTestPad,
-        ),
-      ],
+      ),
     );
   }
 
-  Widget _buildProfileCard(BuildContext context, bool compact) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+  Widget _buildPortraitLayout({
+    required AppStrings strings,
+    required Widget header,
+    required Widget scanQrButton,
+    required Widget discoverButton,
+    required Widget? discoveredList,
+    required Widget profileCard,
+    required Widget endpointField,
+    required Widget pinField,
+    required Widget connectButton,
+    required Widget? errorBanner,
+  }) => Column(
+    mainAxisAlignment: MainAxisAlignment.center,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      header,
+      const SizedBox(height: 18),
+      HardwarePanel(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _sectionHeader(strings.heroSectionLabel),
+            const SizedBox(height: 6),
+            Text(
+              strings.heroDescription,
+              style: const TextStyle(
+                fontSize: 13,
+                color: PadLinkColors.textSecondary,
+                height: 1.35,
+              ),
+            ),
+            const SizedBox(height: 14),
+            scanQrButton,
+            const SizedBox(height: 10),
+            discoverButton,
+            if (discoveredList != null) ...[
+              const SizedBox(height: 12),
+              discoveredList,
+            ],
+          ],
+        ),
+      ),
+      const SizedBox(height: 14),
+      HardwarePanel(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _sectionHeader(strings.manualSectionLabel),
+            const SizedBox(height: 12),
+            endpointField,
+            const SizedBox(height: 12),
+            pinField,
+            if (errorBanner != null) ...[
+              const SizedBox(height: 12),
+              errorBanner,
+            ],
+            const SizedBox(height: 14),
+            connectButton,
+          ],
+        ),
+      ),
+      const SizedBox(height: 14),
+      profileCard,
+    ],
+  );
+
+  Widget _buildCompactLandscapeLayout({
+    required AppStrings strings,
+    required Widget header,
+    required Widget scanQrButton,
+    required Widget discoverButton,
+    required Widget? discoveredList,
+    required Widget profileCard,
+    required Widget endpointField,
+    required Widget pinField,
+    required Widget connectButton,
+    required Widget? errorBanner,
+    required bool compact,
+  }) => Column(
+    mainAxisAlignment: MainAxisAlignment.center,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      header,
+      SizedBox(height: compact ? 8 : 12),
+      Row(
+        children: [
+          Expanded(child: scanQrButton),
+          const SizedBox(width: 10),
+          Expanded(child: discoverButton),
+        ],
+      ),
+      if (discoveredList != null) ...[
+        const SizedBox(height: 8),
+        discoveredList,
+      ],
+      SizedBox(height: compact ? 8 : 12),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: endpointField),
+          const SizedBox(width: 12),
+          Expanded(child: pinField),
+        ],
+      ),
+      if (errorBanner != null) ...[
+        const SizedBox(height: 8),
+        errorBanner,
+      ],
+      SizedBox(height: compact ? 8 : 12),
+      connectButton,
+      SizedBox(height: compact ? 8 : 12),
+      profileCard,
+    ],
+  );
+
+  Widget _buildTabletLayout({
+    required AppStrings strings,
+    required Widget header,
+    required Widget scanQrButton,
+    required Widget discoverButton,
+    required Widget? discoveredList,
+    required Widget profileCard,
+    required Widget endpointField,
+    required Widget pinField,
+    required Widget connectButton,
+    required Widget? errorBanner,
+    required bool compact,
+  }) => Column(
+    mainAxisAlignment: MainAxisAlignment.center,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      header,
+      const SizedBox(height: 20),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            flex: 5,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                HardwarePanel(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _sectionHeader(strings.heroSectionLabel),
+                      const SizedBox(height: 8),
+                      Text(
+                        strings.heroDescription,
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          color: PadLinkColors.textSecondary,
+                          height: 1.4,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      scanQrButton,
+                      const SizedBox(height: 10),
+                      discoverButton,
+                      if (discoveredList != null) ...[
+                        const SizedBox(height: 14),
+                        discoveredList,
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                profileCard,
+              ],
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            flex: 6,
+            child: HardwarePanel(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _sectionHeader(strings.manualSectionLabel),
+                  const SizedBox(height: 14),
+                  endpointField,
+                  const SizedBox(height: 14),
+                  pinField,
+                  if (errorBanner != null) ...[
+                    const SizedBox(height: 12),
+                    errorBanner,
+                  ],
+                  const SizedBox(height: 18),
+                  connectButton,
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    ],
+  );
+
+  Widget _sectionHeader(String text) => Row(
+    children: [
+      const HardwareLedDot(color: PadLinkColors.accent, size: 6),
+      const SizedBox(width: 7),
+      Text(
+        text,
+        style: PadLinkTypography.mono(
+          fontSize: 10,
+          fontWeight: FontWeight.w600,
+          color: PadLinkColors.textSecondary,
+          letterSpacing: 1.1,
+        ),
+      ),
+    ],
+  );
+
+  Widget _buildHeader(AppStrings strings, bool compact) => Row(
+    children: [
+      PadLinkLogoMark(size: compact ? 38 : 44),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 2,
+              children: [
+                Text(
+                  strings.wordmark,
+                  style: TextStyle(
+                    fontFamily: PadLinkTypography.uiFontFamily,
+                    fontSize: compact ? 18 : 22,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.6,
+                    color: PadLinkColors.textPrimary,
+                  ),
+                ),
+                HardwareBadge(
+                  label: strings.lanBadge,
+                  color: PadLinkColors.accentHover,
+                  backgroundColor: PadLinkColors.accentSoft,
+                  borderColor: PadLinkColors.accent.withValues(alpha: 0.45),
+                  ledColor: PadLinkColors.accent,
+                ),
+              ],
+            ),
+            Text(
+              strings.pairSubtitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: compact ? 11.5 : 12.5,
+                color: PadLinkColors.textSecondary,
+              ),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(width: 6),
+      Tooltip(
+        message: strings.languageToggleTooltip(_languageMode),
+        child: InkWell(
+          key: const ValueKey('language-toggle'),
+          onTap: _cycleLanguage,
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            height: compact ? 36 : 40,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: PadLinkColors.bgSurface,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: PadLinkColors.borderSubtle),
+            ),
+            child: Text(
+              _languageMode.chipLabel,
+              style: PadLinkTypography.mono(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: PadLinkColors.textPrimary,
+                letterSpacing: 0.8,
+              ),
+            ),
+          ),
+        ),
+      ),
+      const SizedBox(width: 6),
+      IconButton(
+        tooltip: strings.testPadTooltip,
+        onPressed: _connecting ? null : _openTestPad,
+        style: IconButton.styleFrom(
+          backgroundColor: PadLinkColors.bgSurface,
+          foregroundColor: PadLinkColors.textPrimary,
+          minimumSize: Size(compact ? 36 : 40, compact ? 36 : 40),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+            side: const BorderSide(color: PadLinkColors.borderSubtle),
+          ),
+        ),
+        icon: Icon(Icons.gamepad_outlined, size: compact ? 18 : 20),
+      ),
+    ],
+  );
+
+  Widget _buildScanQrButton(AppStrings strings, bool compact) =>
+      FilledButton.icon(
+        onPressed: (_connecting || _discovering) ? null : _scanQr,
+        icon: Icon(Icons.qr_code_scanner_rounded, size: compact ? 18 : 20),
+        label: FittedBox(fit: BoxFit.scaleDown, child: Text(strings.scanQr)),
+        style: padLinkPrimaryButtonStyle(compact: compact),
+      );
+
+  Widget _buildDiscoverButton(AppStrings strings, bool compact) =>
+      OutlinedButton.icon(
+        onPressed: (_discovering || _connecting) ? null : _discover,
+        icon: _discovering
+            ? SizedBox(
+                width: compact ? 15 : 17,
+                height: compact ? 15 : 17,
+                child: const CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: PadLinkColors.accent,
+                ),
+              )
+            : Icon(Icons.radar_rounded, size: compact ? 18 : 20),
+        label: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            _discovering ? strings.discoveringLan : strings.discoverLan,
+          ),
+        ),
+        style: padLinkSecondaryButtonStyle(compact: compact),
+      );
+
+  Widget _buildConnectButton(AppStrings strings, bool compact) =>
+      OutlinedButton.icon(
+        onPressed: _connecting ? null : _connect,
+        icon: _connecting
+            ? SizedBox(
+                width: compact ? 15 : 17,
+                height: compact ? 15 : 17,
+                child: const CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: PadLinkColors.accent,
+                ),
+              )
+            : Icon(Icons.link_rounded, size: compact ? 18 : 20),
+        label: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(_connecting ? strings.connecting : strings.connect),
+        ),
+        style: padLinkSecondaryButtonStyle(compact: compact).copyWith(
+          side: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.disabled)) {
+              return const BorderSide(color: PadLinkColors.borderSubtle);
+            }
+            return const BorderSide(color: PadLinkColors.accent, width: 1.2);
+          }),
+          foregroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.disabled)) {
+              return PadLinkColors.textMuted;
+            }
+            return PadLinkColors.accentHover;
+          }),
+        ),
+      );
+
+  Widget _buildDiscoveredServers(AppStrings strings) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(
+        strings.discoveredServersCount(_discoveredServers.length),
+        style: PadLinkTypography.mono(
+          fontSize: 10,
+          color: PadLinkColors.textMuted,
+          letterSpacing: 0.7,
+        ),
+      ),
+      const SizedBox(height: 6),
+      for (final server in _discoveredServers) ...[
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Material(
+            color: PadLinkColors.bgRecessed,
+            borderRadius: BorderRadius.circular(8),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              key: ValueKey('server-card-${server.host}'),
+              onTap: () => _selectServer(server),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: _endpoint.text.trim() == server.host
+                        ? PadLinkColors.accent
+                        : PadLinkColors.borderSubtle,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    const HardwareLedDot(
+                      color: PadLinkColors.ledX360,
+                      size: 7,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            server.host,
+                            style: PadLinkTypography.mono(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            server.name
+                                .replaceAll('._padlink._tcp.local', '')
+                                .replaceAll('._pulgapp._tcp.local', ''),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: PadLinkColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Icon(
+                      Icons.north_east_rounded,
+                      size: 16,
+                      color: PadLinkColors.accent,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    ],
+  );
+
+  Widget _buildProfileCard(AppStrings strings, bool compact) {
     final profile = _profiles.selected;
     final deadzonePct = (profile.sticks.deadZone * 100).round();
     final sens = profile.sticks.sensitivity.toStringAsFixed(1);
-    final triggerMode = profile.sticks.digitalTriggers ? 'Digital' : 'Analog';
+    final triggerMode = profile.sticks.digitalTriggers
+        ? strings.digitalShort
+        : strings.analogShort;
     final isDs4 = profile.controllerType == ControllerType.ds4;
-    final typeColor = isDs4 ? const Color(0xff4e9be8) : const Color(0xff56c271);
+    final ledColor = isDs4 ? PadLinkColors.ledDs4 : PadLinkColors.ledX360;
+    final typeShort = isDs4
+        ? strings.controllerTypeDs4Short
+        : strings.controllerTypeX360Short;
 
     return Material(
-      color: const Color(0xff181d26),
-      borderRadius: BorderRadius.circular(16),
+      color: PadLinkColors.bgSurface,
+      borderRadius: BorderRadius.circular(12),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
+        key: const ValueKey('active-profile-card'),
         onTap: _connecting ? null : _manageProfiles,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(12),
         child: Container(
           padding: EdgeInsets.symmetric(
             horizontal: 14,
             vertical: compact ? 8 : 12,
           ),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: const Color(0xff2a3442),
-              width: 1.5,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.35),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-            ],
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: PadLinkColors.borderSubtle),
           ),
           child: Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(9),
+                padding: EdgeInsets.all(compact ? 7 : 9),
                 decoration: BoxDecoration(
-                  color: colorScheme.primary.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: colorScheme.primary.withValues(alpha: 0.35),
-                  ),
+                  color: PadLinkColors.bgRecessed,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: PadLinkColors.borderSubtle),
                 ),
                 child: Icon(
                   Icons.tune_rounded,
-                  color: colorScheme.primary,
-                  size: compact ? 18 : 22,
+                  color: PadLinkColors.accent,
+                  size: compact ? 17 : 20,
                 ),
               ),
               const SizedBox(width: 12),
@@ -646,45 +1094,49 @@ final class _ConnectPageState extends State<ConnectPage> {
                   children: [
                     Wrap(
                       spacing: 6,
-                      runSpacing: 3,
+                      runSpacing: 4,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
-                          'CONTROLS: ${profile.name.toUpperCase()}',
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 0.8,
-                            color: colorScheme.primary,
+                          '${strings.activeProfileLabel}: ${profile.name.toUpperCase()}',
+                          style: PadLinkTypography.mono(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                            color: PadLinkColors.textPrimary,
+                            letterSpacing: 0.5,
                           ),
                         ),
-                        _buildMiniBadge(
-                          profile.controllerType.shortLabel,
-                          colorScheme,
-                          textColor: typeColor,
-                          bgColor: typeColor.withValues(alpha: 0.15),
-                          borderColor: typeColor.withValues(alpha: 0.45),
+                        HardwareBadge(
+                          label: typeShort,
+                          ledColor: ledColor,
+                          color: PadLinkColors.textPrimary,
+                          borderColor: ledColor.withValues(alpha: 0.45),
                         ),
-                        _buildMiniBadge('DZ: $deadzonePct%', colorScheme),
-                        _buildMiniBadge('${sens}x', colorScheme),
-                        _buildMiniBadge(triggerMode, colorScheme),
+                        HardwareBadge(label: 'DZ $deadzonePct%'),
+                        HardwareBadge(label: '${sens}x'),
+                        HardwareBadge(label: triggerMode.toUpperCase()),
                       ],
                     ),
-                    const SizedBox(height: 3),
+                    const SizedBox(height: 4),
                     Text(
-                      profile.visibleSummary,
+                      profile.buttons.localizedSummary(
+                        profile.controllerType,
+                        defaultLabel: strings.defaultButtonMapping,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: PadLinkColors.textSecondary,
                       ),
                     ),
                   ],
                 ),
               ),
               const SizedBox(width: 8),
-              Icon(
+              const Icon(
                 Icons.chevron_right_rounded,
-                color: colorScheme.onSurfaceVariant,
+                color: PadLinkColors.textSecondary,
                 size: 20,
               ),
             ],
@@ -694,194 +1146,29 @@ final class _ConnectPageState extends State<ConnectPage> {
     );
   }
 
-  Widget _buildMiniBadge(
-    String text,
-    ColorScheme colorScheme, {
-    Color? textColor,
-    Color? bgColor,
-    Color? borderColor,
-  }) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-    decoration: BoxDecoration(
-      color: bgColor ?? const Color(0xff12161d),
-      borderRadius: BorderRadius.circular(6),
-      border: Border.all(
-        color: borderColor ?? colorScheme.outlineVariant.withAlpha(60),
-      ),
-    ),
-    child: Text(
-      text,
-      style: TextStyle(
-        fontSize: 9,
-        color: textColor ?? colorScheme.onSurfaceVariant,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 0.3,
-      ),
-    ),
-  );
-
-  Widget _buildActionButtons(
-    BuildContext context,
-    bool landscapeForm,
-    bool compact,
-  ) {
-    final scanQrBtn = FilledButton.tonalIcon(
-      onPressed: (_connecting || _discovering) ? null : _scanQr,
-      icon: const Icon(Icons.qr_code_scanner_rounded, size: 20),
-      label: const FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Text(
-          'SCAN QR',
-          style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.0),
-        ),
-      ),
-      style: _actionStyle(compact).copyWith(
-        backgroundColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.disabled)) return null;
-          return const Color(0xff1b2f27);
-        }),
-        foregroundColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.disabled)) return null;
-          return const Color(0xff75e6b0);
-        }),
-        side: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.disabled)) return null;
-          return const BorderSide(color: Color(0xff75e6b0), width: 1.4);
-        }),
-      ),
-    );
-
-    final findServerBtn = OutlinedButton.icon(
-      onPressed: _discovering ? null : _discover,
-      icon: _discovering
-          ? SizedBox(
-              width: compact ? 16 : 18,
-              height: compact ? 16 : 18,
-              child: const CircularProgressIndicator(
-                strokeWidth: 2,
-                color: Color(0xff75e6b0),
-              ),
-            )
-          : const Icon(Icons.radar_rounded),
-      label: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Text(_discovering ? 'SEARCHING…' : 'FIND SERVER'),
-      ),
-      style: _actionStyle(compact).copyWith(
-        side: const WidgetStatePropertyAll(
-          BorderSide(color: Color(0xff2a3442), width: 1.2),
-        ),
-      ),
-    );
-
-    final connectBtn = FilledButton.icon(
-      onPressed: _connecting ? null : _connect,
-      icon: _connecting
-          ? SizedBox(
-              width: compact ? 16 : 18,
-              height: compact ? 16 : 18,
-              child: const CircularProgressIndicator(
-                strokeWidth: 2,
-                color: Colors.black,
-              ),
-            )
-          : const Icon(Icons.link_rounded),
-      label: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Text(_connecting ? 'CONNECTING…' : 'CONNECT'),
-      ),
-      style: _actionStyle(compact).copyWith(
-        backgroundColor: WidgetStatePropertyAll(
-          Theme.of(context).colorScheme.primary,
-        ),
-        foregroundColor: WidgetStatePropertyAll(
-          Theme.of(context).colorScheme.onPrimary,
-        ),
-        textStyle: const WidgetStatePropertyAll(
-          TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.1),
-        ),
-      ),
-    );
-
-    if (landscapeForm) {
-      return Row(
-        children: [
-          Expanded(child: scanQrBtn),
-          const SizedBox(width: 10),
-          Expanded(child: findServerBtn),
-          const SizedBox(width: 10),
-          Expanded(child: connectBtn),
-        ],
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Expanded(child: scanQrBtn),
-            const SizedBox(width: 10),
-            Expanded(child: findServerBtn),
-          ],
-        ),
-        const SizedBox(height: 10),
-        connectBtn,
-      ],
-    );
-  }
-
-  InputDecoration _fieldDecoration(
-    BuildContext context, {
+  InputDecoration _fieldDecoration({
     required String label,
     required String hint,
     required IconData icon,
     required String? error,
     required bool compact,
     Widget? suffix,
-  }) {
-    final theme = Theme.of(context);
-    return InputDecoration(
-      labelText: label,
-      hintText: hint,
-      errorText: error,
-      prefixIcon: Icon(icon, color: theme.colorScheme.primary.withAlpha(200)),
-      suffixIcon: suffix,
-      filled: true,
-      fillColor: const Color(0xff181d26),
-      isDense: compact,
-      contentPadding: EdgeInsets.symmetric(
-        horizontal: 16,
-        vertical: compact ? 10 : 16,
-      ),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(
-          color: Color(0xff2a3442),
-          width: 1.2,
-        ),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(
-          color: Color(0xff2a3442),
-          width: 1.2,
-        ),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(
-          color: theme.colorScheme.primary,
-          width: 2,
-        ),
-      ),
-    );
-  }
-
-  ButtonStyle _actionStyle(bool compact) => ButtonStyle(
-    minimumSize: WidgetStatePropertyAll(Size.fromHeight(compact ? 44 : 50)),
-    shape: WidgetStatePropertyAll(
-      RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+  }) => InputDecoration(
+    labelText: label,
+    hintText: hint,
+    errorText: error,
+    prefixIcon: Icon(
+      icon,
+      size: compact ? 18 : 20,
+      color: PadLinkColors.textSecondary,
+    ),
+    suffixIcon: suffix,
+    filled: true,
+    fillColor: PadLinkColors.bgRecessed,
+    isDense: compact,
+    contentPadding: EdgeInsets.symmetric(
+      horizontal: 14,
+      vertical: compact ? 10 : 14,
     ),
   );
 }
@@ -892,6 +1179,7 @@ final class ControllerPage extends StatefulWidget {
     required this.connection,
     this.profile = ControllerProfile.fallback,
   });
+
   final ControllerConnection connection;
   final ControllerProfile profile;
 
@@ -911,7 +1199,7 @@ final class _ControllerPageState extends State<ControllerPage>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     Wakelock.enable();
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    OrientationController.applyControllerMode();
     _input.addListener(_sendInput);
     _connectionSubscription = widget.connection.states.listen((state) {
       if (mounted) setState(() => _connectionState = state);
@@ -929,7 +1217,7 @@ final class _ControllerPageState extends State<ControllerPage>
       AppHaptics.rumble(0, 0);
       unawaited(widget.connection.suspend());
     } else if (state == AppLifecycleState.resumed) {
-      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+      OrientationController.reassertImmersive();
       unawaited(widget.connection.resume());
     }
   }
@@ -945,27 +1233,54 @@ final class _ControllerPageState extends State<ControllerPage>
     _rumbleSubscription?.cancel();
     AppHaptics.rumble(0, 0);
     Wakelock.disable();
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    OrientationController.applyPairingMode();
     unawaited(widget.connection.leave());
     super.dispose();
   }
 
+  Color _statusLedColor() => switch (_connectionState) {
+    PulgappConnectionState.connected =>
+      widget.profile.controllerType == ControllerType.ds4
+          ? PadLinkColors.ledDs4
+          : PadLinkColors.ledX360,
+    PulgappConnectionState.connecting ||
+    PulgappConnectionState.reconnecting => PadLinkColors.ledWarning,
+    PulgappConnectionState.inputUnavailable ||
+    PulgappConnectionState.error ||
+    PulgappConnectionState.disconnected => PadLinkColors.ledDanger,
+  };
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: TouchController(
-        model: _input,
-        controllerType: widget.profile.controllerType,
-        stickSettings: widget.profile.sticks,
-        buttonMapping: widget.profile.buttons,
-        layoutSettings: widget.profile.layout,
-        enabled: _connectionState == PulgappConnectionState.connected,
-        status: _connectionState == PulgappConnectionState.inputUnavailable
-            ? 'UDP unavailable: check Wi-Fi and firewall'
-            : 'Slot ${widget.connection.welcome?.slot ?? '-'} (${widget.profile.controllerType.shortLabel}) | ${_connectionState.name}',
+  Widget build(BuildContext context) {
+    final strings = AppStringsScope.of(context);
+    final slotTag = strings.slotPrefix(widget.connection.welcome?.slot);
+    final typeTag = widget.profile.controllerType == ControllerType.ds4
+        ? strings.controllerTypeDs4Short
+        : strings.controllerTypeX360Short;
+    final statusText =
+        _connectionState == PulgappConnectionState.inputUnavailable
+        ? strings.udpUnavailableStatus
+        : '$slotTag · $typeTag · ${strings.connectionStateLabel(_connectionState.name)}';
+
+    return Scaffold(
+      backgroundColor: PadLinkColors.bgBase,
+      body: SafeArea(
+        child: TouchController(
+          model: _input,
+          controllerType: widget.profile.controllerType,
+          stickSettings: widget.profile.sticks,
+          buttonMapping: widget.profile.buttons,
+          layoutSettings: widget.profile.layout,
+          enabled: _connectionState == PulgappConnectionState.connected,
+          status: statusText,
+          statusLedColor: _statusLedColor(),
+          profileLabel: widget.profile.name,
+          onExit: () => Navigator.of(context).maybePop(),
+          exitTooltip: strings.disconnectTooltip,
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 abstract final class Wakelock {

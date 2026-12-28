@@ -195,6 +195,89 @@ void main() {
     );
     expect(pinField.controller?.text, '987654');
   });
+
+  for (final (label, size) in const [
+    ('portrait 390x844', Size(390, 844)),
+    ('landscape 844x390', Size(844, 390)),
+    ('tablet 1024x768', Size(1024, 768)),
+  ]) {
+    for (final lang in const ['en', 'es']) {
+      testWidgets('ConnectPage renders cleanly in $label ($lang)', (
+        tester,
+      ) async {
+        await _showConnectPage(
+          tester,
+          size: size,
+          values: {'app-language': lang},
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('PADLINK'), findsOneWidget);
+        expect(
+          find.text(lang == 'es' ? 'ESCANEAR QR' : 'SCAN QR'),
+          findsOneWidget,
+        );
+        expect(
+          find.text(lang == 'es' ? 'CONECTAR' : 'CONNECT'),
+          findsOneWidget,
+        );
+      });
+    }
+  }
+
+  testWidgets('language toggle cycles AUTO -> ES -> EN -> AUTO and persists', (
+    tester,
+  ) async {
+    final storage = <String, String>{};
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('pulgapp/preferences'),
+      (call) async {
+        if (call.method == 'getAll') return storage;
+        if (call.method == 'setString') {
+          final args = call.arguments as Map<dynamic, dynamic>;
+          storage[args['key'] as String] = args['value'] as String;
+          return null;
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('pulgapp/preferences'),
+        null,
+      ),
+    );
+
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final preferences = await ClientPreferences.load();
+    await tester.pumpWidget(
+      MaterialApp(home: ConnectPage(preferences: preferences)),
+    );
+
+    expect(find.text('AUTO'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('language-toggle')));
+    await tester.pump();
+    expect(find.text('ES'), findsOneWidget);
+    expect(find.text('ESCANEAR QR'), findsOneWidget);
+    expect(storage['app-language'], 'es');
+
+    await tester.tap(find.byKey(const ValueKey('language-toggle')));
+    await tester.pump();
+    expect(find.text('EN'), findsOneWidget);
+    expect(find.text('SCAN QR'), findsOneWidget);
+    expect(storage['app-language'], 'en');
+
+    await tester.tap(find.byKey(const ValueKey('language-toggle')));
+    await tester.pump();
+    expect(find.text('AUTO'), findsOneWidget);
+    expect(storage['app-language'], 'auto');
+  });
 }
 
 

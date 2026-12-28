@@ -1,4 +1,6 @@
 using System.Windows;
+using Pulgapp.Server.App.Localization;
+using Pulgapp.Server.App.Settings;
 using Pulgapp.Server.App.SingleInstance;
 
 namespace Pulgapp.Server.App;
@@ -33,11 +35,14 @@ public partial class App : System.Windows.Application
             return;
         }
 
+        var settings = SettingsManager.Load();
+        LocalizationService.ApplyLanguage(settings.Language);
+
         var startMinimized = e.Args.Any(arg =>
             arg.Equals("--minimized", StringComparison.OrdinalIgnoreCase) ||
             arg.Equals("--tray", StringComparison.OrdinalIgnoreCase));
 
-        var mainWindow = new MainWindow(startMinimized);
+        var mainWindow = new MainWindow(settings, startMinimized);
         MainWindow = mainWindow;
 
         if (!startMinimized)

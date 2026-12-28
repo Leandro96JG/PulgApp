@@ -2,16 +2,21 @@ name: Build & Release
 
 on:
   workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'Optional release tag (e.g. v2.0.0). Leave empty to only build and upload artifacts.'
+        required: false
+        type: string
   push:
     tags:
       - 'v*'
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-windows:
-    name: Build Windows Host (x64)
+    name: Build Windows Host (x64 ZIP + MSI)
     runs-on: windows-latest
     steps:
       - name: Checkout repository
@@ -23,34 +28,72 @@ jobs:
           dotnet-version: '10.0.x'
 
       - name: Restore dependencies
-        run: dotnet restore windows/Pulgapp.sln
+        run: dotnet restore windows/Pulgapp.sln --locked-mode
 
       - name: Run Windows unit & integration tests
         run: dotnet test windows/Pulgapp.sln --configuration Release --no-restore -p:Platform=x64
 
-      - name: Publish self-contained Windows Server
-        run: |
-          dotnet publish windows/src/Pulgapp.Server.App/Pulgapp.Server.App.csproj `
-            --configuration Release `
-            -r win-x64 `
-            --self-contained true `
-            -p:PublishSingleFile=false `
-            -o build/windows-publish
-
-      - name: Compress Windows package
+      - name: Publish self-contained Windows host
         shell: pwsh
         run: |
-          Compress-Archive -Path build/windows-publish/* -DestinationPath Pulgapp-Server-win-x64.zip
+          New-Item -ItemType Directory -Path build -Force | Out-Null
+          $publishLockFile = [System.IO.Path]::GetFullPath("build/publish.packages.lock.json")
+          try {
+            dotnet restore windows/src/Pulgapp.Server.App/Pulgapp.Server.App.csproj `
+              -r win-x64 `
+              --disable-parallel `
+              "-p:NuGetLockFilePath=$publishLockFile"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            dotnet publish windows/src/Pulgapp.Server.App/Pulgapp.Server.App.csproj `
+              --configuration Release `
+              -r win-x64 `
+              --self-contained true `
+              --no-restore `
+              -p:PublishSingleFile=false `
+              -o build/windows-publish
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          finally {
+            if (Test-Path $publishLockFile) { Remove-Item -Force $publishLockFile }
+          }
 
-      - name: Upload Windows Artifact
+      - name: Create portable ZIP
+        shell: pwsh
+        run: |
+          Compress-Archive -Path build/windows-publish/* -DestinationPath PadLink-Portable-win-x64.zip -CompressionLevel Optimal
+
+      - name: Restore WiX v5 CLI and build MSI
+        shell: pwsh
+        run: |
+          $publishDir = [System.IO.Path]::GetFullPath("build/windows-publish").TrimEnd('\')
+          dotnet tool restore
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet wix extension add -g WixToolset.Firewall.wixext/5.0.2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet wix build windows/installer/PadLink.wxs `
+            -ext WixToolset.Firewall.wixext `
+            -arch x64 `
+            -d "PublishDir=$publishDir" `
+            -o PadLink-Setup-win-x64.msi
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (Test-Path PadLink-Setup-win-x64.wixpdb) { Remove-Item -Force PadLink-Setup-win-x64.wixpdb }
+
+      - name: Upload Windows Portable ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: Pulgapp-Server-win-x64
-          path: Pulgapp-Server-win-x64.zip
+          name: PadLink-Portable-win-x64
+          path: PadLink-Portable-win-x64.zip
+          if-no-files-found: error
+
+      - name: Upload Windows MSI Installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: PadLink-Setup-win-x64
+          path: PadLink-Setup-win-x64.msi
           if-no-files-found: error
 
   build-android:
-    name: Build Android Client (APK)
+    name: Build Signed Android Client (APK)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -69,11 +112,15 @@ jobs:
           cache: true
 
       - name: Precache Flutter artifacts
-        run: flutter precache
+        run: flutter precache --android
 
       - name: Install dependencies
         working-directory: mobile
         run: flutter pub get
+
+      - name: Run shared protocol fixture tests
+        working-directory: mobile
+        run: dart test test/protocol_test.dart
 
       - name: Analyze Flutter code
         working-directory: mobile
@@ -83,42 +130,84 @@ jobs:
         working-directory: mobile
         run: flutter test --no-pub
 
-      - name: Build Android APK
+      - name: Validate release signing secrets and decode keystore
+        id: signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PADLINK_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          PADLINK_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          PADLINK_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          missing=""
+          [ -z "$ANDROID_KEYSTORE_BASE64" ] && missing="$missing ANDROID_KEYSTORE_BASE64"
+          [ -z "$PADLINK_KEYSTORE_PASSWORD" ] && missing="$missing ANDROID_KEYSTORE_PASSWORD"
+          [ -z "$PADLINK_KEY_ALIAS" ] && missing="$missing ANDROID_KEY_ALIAS"
+          [ -z "$PADLINK_KEY_PASSWORD" ] && missing="$missing ANDROID_KEY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing required GitHub Actions secrets for signed Android release build:$missing. Configure them under Repository Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+          keystore_path="$RUNNER_TEMP/padlink-release.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > "$keystore_path"
+          if [ ! -s "$keystore_path" ]; then
+            echo "::error::Decoded Android keystore file is empty. Verify ANDROID_KEYSTORE_BASE64."
+            exit 1
+          fi
+          echo "PADLINK_KEYSTORE_PATH=$keystore_path" >> "$GITHUB_ENV"
+
+      - name: Build signed release Android APK
         working-directory: mobile
-        run: flutter build apk --debug --no-pub
+        env:
+          PADLINK_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          PADLINK_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          PADLINK_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: flutter build apk --release --no-pub
 
       - name: Copy & Rename APK
-        run: cp mobile/build/app/outputs/flutter-apk/app-debug.apk Pulgapp-Android.apk
+        run: cp mobile/build/app/outputs/flutter-apk/app-release.apk PadLink-Android.apk
+
+      - name: Remove temporary keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/padlink-release.jks"
 
       - name: Upload Android Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Pulgapp-Android-apk
-          path: Pulgapp-Android.apk
+          name: PadLink-Android-apk
+          path: PadLink-Android.apk
           if-no-files-found: error
 
   publish-release:
     name: Publish GitHub Release
     needs: [build-windows, build-android]
     runs-on: ubuntu-latest
-    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    permissions:
+      contents: write
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.tag_name != '')
     steps:
-      - name: Download Windows Artifact
+      - name: Download Windows Portable ZIP
         uses: actions/download-artifact@v4
         with:
-          name: Pulgapp-Server-win-x64
+          name: PadLink-Portable-win-x64
+
+      - name: Download Windows MSI Installer
+        uses: actions/download-artifact@v4
+        with:
+          name: PadLink-Setup-win-x64
 
       - name: Download Android Artifact
         uses: actions/download-artifact@v4
         with:
-          name: Pulgapp-Android-apk
+          name: PadLink-Android-apk
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ inputs.tag_name || github.ref_name }}
           files: |
-            Pulgapp-Server-win-x64.zip
-            Pulgapp-Android.apk
+            PadLink-Setup-win-x64.msi
+            PadLink-Portable-win-x64.zip
+            PadLink-Android.apk
           generate_release_notes: true
           draft: false
           prerelease: false

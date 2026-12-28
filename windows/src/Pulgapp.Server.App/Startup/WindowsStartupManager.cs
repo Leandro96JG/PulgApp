@@ -5,7 +5,8 @@ namespace Pulgapp.Server.App.Startup;
 public static class WindowsStartupManager
 {
     private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string AppName = "Pulgapp";
+    public const string AppName = "PadLink";
+    public const string LegacyAppName = "Pulgapp";
 
     public static bool IsStartupEnabled()
     {
@@ -30,6 +31,9 @@ public static class WindowsStartupManager
                 return;
             }
 
+            // Always remove legacy Pulgapp startup entry when updating or disabling.
+            key.DeleteValue(LegacyAppName, throwOnMissingValue: false);
+
             if (enable)
             {
                 var processPath = Environment.ProcessPath;
@@ -49,7 +53,7 @@ public static class WindowsStartupManager
         }
         catch
         {
-            // Do not crash on restricted environments
+            // Do not crash on restricted environments.
         }
     }
 }

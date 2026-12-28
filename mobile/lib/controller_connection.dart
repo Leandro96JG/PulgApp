@@ -137,7 +137,7 @@ final class ControllerConnection {
           HelloMessage(
             clientId: clientId,
             clientName: clientName,
-            appVersion: '0.1.0',
+            appVersion: '2.0.0',
             capabilities: const ['udp_input_v1', 'rumble_v1'],
             pin: pin,
             resumeToken: resumeToken,

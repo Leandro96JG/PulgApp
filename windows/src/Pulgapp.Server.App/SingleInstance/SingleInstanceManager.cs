@@ -5,8 +5,8 @@ namespace Pulgapp.Server.App.SingleInstance;
 
 public static class SingleInstanceManager
 {
-    private const string MutexName = "Pulgapp_Server_SingleInstance_Mutex";
-    private const string PipeName = "Pulgapp_Server_Activation_Pipe";
+    public const string MutexName = "PadLink_Server_SingleInstance_Mutex";
+    public const string PipeName = "PadLink_Server_Activation_Pipe";
 
     public static bool TryAcquire(Action onActivateRequested, out IDisposable? registration)
     {
@@ -20,14 +20,13 @@ public static class SingleInstanceManager
         }
         catch
         {
-            // If mutex creation fails, assume first instance
+            // If mutex creation fails, assume first instance.
             createdNew = true;
         }
 
         if (!createdNew)
         {
             mutex?.Dispose();
-            // Signal the existing instance to activate
             SignalExistingInstance();
             return false;
         }
@@ -50,7 +49,7 @@ public static class SingleInstanceManager
         }
         catch
         {
-            // Transient connection failure if existing instance is terminating
+            // Transient connection failure if existing instance is terminating.
         }
     }
 
@@ -107,7 +106,6 @@ public static class SingleInstanceManager
                     }
                     catch
                     {
-                        // Small delay before retrying pipe server
                         try
                         {
                             await Task.Delay(100, _cts.Token);
@@ -140,7 +138,7 @@ public static class SingleInstanceManager
                 }
                 catch
                 {
-                    // Mutex might not be owned if abnormal termination
+                    // Mutex might not be owned if abnormal termination.
                 }
 
                 _mutex.Dispose();

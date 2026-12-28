@@ -6,4 +6,5 @@ public sealed class AppSettings
     public bool StartMinimized { get; set; } = true;
     public bool MinimizeToTrayOnClose { get; set; } = true;
     public bool AutoStartServer { get; set; } = false;
+    public string Language { get; set; } = "auto";
 }

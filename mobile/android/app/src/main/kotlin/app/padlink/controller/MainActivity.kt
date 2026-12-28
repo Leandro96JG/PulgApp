@@ -1,4 +1,4 @@
-package com.example.pulgapp_mobile
+package app.padlink.controller
 
 import android.os.Bundle
 import android.net.wifi.WifiManager

@@ -1,168 +1,219 @@
-# 🎮 Pulgapp
-
 <div align="center">
 
-**Transforma tus teléfonos móviles en mandos virtuales de PC con latencia ultrabaja para juegos multijugador local.**
+<img src="assets/brand/padlink-icon-preview.png" alt="PadLink" width="96" height="96" />
 
-Juega a **Pummel Party**, emuladores, juegos de Steam y party games de hasta **8 jugadores** utilizando los teléfonos de tus amigos como controles, sin necesidad de comprar mandos físicos adicionales.
+# PadLink
 
-[![Release](https://img.shields.io/github/v/release/Leandro96JG/PulgApp?include_prereleases&style=for-the-badge&logo=github&color=38BDF8)](https://github.com/Leandro96JG/PulgApp/releases)
-[![Plataformas](https://img.shields.io/badge/Plataformas-Windows%20%7C%20Android-107C41?style=for-the-badge&logo=windows)](https://github.com/Leandro96JG/PulgApp)
-[![.NET 10 LTS](https://img.shields.io/badge/.NET%2010%20LTS-WPF%20x64-512BD4?style=for-the-badge&logo=dotnet)](https://dotnet.microsoft.com/)
-[![Flutter](https://img.shields.io/badge/Flutter-Android%20Client-02569B?style=for-the-badge&logo=flutter)](https://flutter.dev/)
-[![Tests](https://img.shields.io/badge/Tests-160%2F160%20PASS-brightgreen?style=for-the-badge&logo=checkmarx)](https://github.com/Leandro96JG/PulgApp)
-[![Licencia](https://img.shields.io/badge/Licencia-MIT-orange?style=for-the-badge)](LICENSE)
+**Turn smartphones into low-latency virtual gamepads for local multiplayer on Windows.**
+
+Play **Pummel Party**, Steam local co-op games, and emulators with up to **8 independent players** over Wi-Fi/LAN — powered by a **Hardware Industrial Táctil** interface, bilingual **ES / EN** localization, and **120 Hz** UDP input snapshots.
+
+[![CI](https://github.com/Leandro96JG/PulgApp/actions/workflows/ci.yml/badge.svg)](https://github.com/Leandro96JG/PulgApp/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Leandro96JG/PulgApp?include_prereleases&style=flat-square&logo=github&color=F47B20)](https://github.com/Leandro96JG/PulgApp/releases)
+[![Platforms](https://img.shields.io/badge/Platforms-Windows%2010%2F11%20x64%20%7C%20Android%208%2B-181715?style=flat-square)](https://github.com/Leandro96JG/PulgApp/releases/latest)
+[![.NET 10 LTS](https://img.shields.io/badge/.NET%2010%20LTS-WPF%20x64-181715?style=flat-square&logo=dotnet)](https://dotnet.microsoft.com/)
+[![Flutter](https://img.shields.io/badge/Flutter-Android%20Client-181715?style=flat-square&logo=flutter)](https://flutter.dev/)
+[![Automated Tests](https://img.shields.io/badge/Tests-194%2F194%20PASS-34C77B?style=flat-square)](https://github.com/Leandro96JG/PulgApp/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/License-MIT-A6A095?style=flat-square)](#license)
+
+[Downloads](#downloads-v200) · [Quick Start](#quick-start) · [Highlights](#highlights) · [Architecture](#architecture-overview) · [Build & CI](#building--packaging-from-source) · [Docs](#documentation)
 
 </div>
 
 ---
 
-## 🚀 Descargas Directas (Downloads)
+## Downloads (v2.0.0)
 
-| Componente | Plataforma | Archivo | Enlace de Descarga |
-|---|---|---|---|
-| 📱 **Cliente Móvil** | Android 8.0+ | `Pulgapp-Android.apk` | [📥 **Descargar APK**](https://github.com/Leandro96JG/PulgApp/releases/latest) |
-| 💻 **Servidor Host** | Windows 10 / 11 (x64) | `Pulgapp-Server-win-x64.zip` | [📥 **Descargar Servidor (.zip)**](https://github.com/Leandro96JG/PulgApp/releases/latest) |
-| ⚙️ **Driver Requerido** | Windows | `ViGEmBus_Setup_1.22.0.exe` | [📥 **Descargar Driver ViGEmBus**](https://github.com/nefarius/ViGEmBus/releases/tag/v1.22.0) |
+| Component | Platform | Artifact | Download | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| **Windows Installer** | Windows 10 / 11 (x64) | `PadLink-Setup-win-x64.msi` | [Releases](https://github.com/Leandro96JG/PulgApp/releases/latest) | Self-contained WiX v5 MSI, Start Menu shortcut, Private/`LocalSubnet` firewall rules for TCP `26760` and UDP `26761`. |
+| **Windows Portable** | Windows 10 / 11 (x64) | `PadLink-Portable-win-x64.zip` | [Releases](https://github.com/Leandro96JG/PulgApp/releases/latest) | Extract and run `PadLink.exe` without installing. Configure Private/`LocalSubnet` firewall rules manually if prompted. |
+| **Android Client** | Android 8.0+ (API 26+) | `PadLink-Android.apk` | [Releases](https://github.com/Leandro96JG/PulgApp/releases/latest) | Release-signed APK (`app.padlink.controller`), smart portrait/landscape pairing and immersive landscape gamepad. |
+| **Required Driver** | Windows | `ViGEmBus_Setup_1.22.0.exe` | [ViGEmBus v1.22.0](https://github.com/nefarius/ViGEmBus/releases/tag/v1.22.0) | Explicit prerequisite required before Windows can expose virtual controllers. |
 
 > [!IMPORTANT]
-> **Prerrequisito Obligatorio en Windows:**  
-> Para que Windows reconozca los mandos virtuales en los juegos, debes tener instalado el driver oficial **[ViGEmBus v1.22.0](https://github.com/nefarius/ViGEmBus/releases/tag/v1.22.0)** en tu PC antes de iniciar el servidor.
+> **Windows Prerequisite — ViGEmBus v1.22.0:**
+> Install [ViGEmBus v1.22.0](https://github.com/nefarius/ViGEmBus/releases/tag/v1.22.0) on your PC before creating virtual gamepads. PadLink checks driver health on startup and displays a localized remediation banner with a live re-check action if the driver is missing or incompatible.
+
+> [!NOTE]
+> **Firewall Scope & Public Networks:**
+> The MSI installer restricts inbound rules strictly to **Private** network profiles and **LocalSubnet** (TCP `26760`, UDP `26761`). PadLink never opens Public firewall rules or UPnP. If Windows reports any active network as Public, the desktop host surfaces a warning banner linking to Windows Network settings with a live re-check action.
 
 ---
 
-## ⚡ Inicio Rápido en 3 Minutos
+## Quick Start
 
-```mermaid
-flowchart LR
-    A["1. Instalar ViGEmBus<br/>en PC"] --> B["2. Abrir Pulgapp Server<br/>en Windows"]
-    B --> C["3. Instalar APK<br/>en teléfonos"]
-    C --> D["4. Escanear Código QR<br/>(Mismo Wi-Fi)"]
-    D --> E["5. ¡A jugar! 🎮<br/>(Hasta 8 jugadores)"]
-```
-
-1. **Instala el driver en tu PC**: Ejecuta el instalador de [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases/tag/v1.22.0) (solo se hace una vez).
-2. **Inicia el servidor en Windows**: Descomprime `Pulgapp-Server-win-x64.zip` y abre `Pulgapp.Server.App.exe`.
-3. **Instala la app en los teléfonos**: Pasa el archivo `Pulgapp-Android.apk` a los dispositivos e instálalo (asegúrate de que los teléfonos estén conectados a la misma red Wi-Fi que la PC).
-4. **Conéctate al instante**:
-   - Abre la app y presiona **SCAN QR**.
-   - Apunta la cámara al código QR que aparece en la pantalla del servidor de Windows (o haz clic en el QR en Windows para abrir el **Modo Sillón** a pantalla completa).
-   - *(Alternativamente, puedes ingresar la dirección IP y el PIN de 6 dígitos manualmente o presionar **FIND SERVER**)*.
-5. **¡Listo!** Abre tu juego favorito en Windows y detectará el teléfono como un mando real conectado.
+1. **Install ViGEmBus v1.22.0** on your Windows PC.
+2. **Install or launch PadLink on Windows:**
+   - **Installer (recommended):** Run `PadLink-Setup-win-x64.msi` and launch **PadLink** from the Start Menu.
+   - **Portable:** Extract `PadLink-Portable-win-x64.zip` and run `PadLink.exe`.
+3. **Install `PadLink-Android.apk`** on each phone connected to the same Wi-Fi/LAN.
+4. **Pair in seconds:**
+   - Open **PadLink** on Android and tap **Scan QR** (supports `padlink://pair?...` and legacy `pulgapp://pair?...` payloads).
+   - Point at the desktop QR code (click it on Windows for full-screen **Couch Mode**).
+   - Alternatively, use **Find Server** (mDNS `_padlink._tcp` / `_padlink._tcp.local`), or enter the IPv4 address and 6-digit PIN manually.
 
 ---
 
-## ✨ Características Principales
+## Highlights
 
-### 👥 Soporte para hasta 8 Jugadores Locales
-- **Slots 1 a 4**: Mandos virtuales **Xbox 360 / XInput** reconocidos por el 100% de los juegos de PC.
-- **Slots 5 a 8**: Mandos virtuales **PlayStation DualShock 4** (DirectInput/Raw Input/SDL) para superar la limitación clásica de 4 dispositivos de XInput en juegos como *Pummel Party*.
+### Hardware Industrial Táctil UI & Bilingual Localization
+- **Machined dark graphite design system** ([`DESIGN.md`](DESIGN.md)): warm graphite surfaces (`#111110` / `#181715`), recessed instrument wells, hairline bezels, **Signal Amber** (`#F47B20`) accent, semantic micro-LEDs (`#34C77B` Xbox 360, `#3B82F6` DualShock 4, `#E5484D` alerts), and locally bundled **Space Grotesk** + **JetBrains Mono** (`tabular-nums`) fonts.
+- **Automatic ES / EN localization** on both Windows and Android following OS locale (`auto`), with instant live `AUTO | ES | EN` switching without restarting.
+- **Smart mobile orientation:** portrait and landscape support with `edgeToEdge` on pairing, profile manager, and QR scanner screens; automatic landscape lock with `immersiveSticky` mode during active gameplay and offline test pad sessions.
+- **Touch-first customization:** floating-origin analog sticks with double-tap L3/R3, 8-way sliding D-pad, analog or digital triggers, per-profile button remapping, adjustable dead zone (0–30%) and sensitivity (0.5×–1.5×), layout editing, local haptics, and an offline **Test Pad**.
 
-### ⚡ Latencia Ultrabaja a 120 Hz (Sin Input Lag)
-- **Protocolo Híbrido Optimizado**:
-  - **WebSocket / TCP (Puerto 26760)**: Autenticación con PIN, handshake, negociación de ranuras y estado de lobby.
-  - **UDP (Puerto 26761)**: Snapshots idempotentes de estado completo de 60 bytes enviados a **120 Hz**.
-- **Descarte Inteligente**: Filtra paquetes desordenados o duplicados y neutraliza inmediatamente los controles ante pérdida de señal (máximo 250 ms) para **evitar botones atascados**.
-- **Rumble Bidireccional**: Envío de vibración háptica desde los juegos en Windows hacia los teléfonos Android con modulación de frecuencia baja/alta en tiempo real.
-
-### 📱 Controles Táctiles Diseñados para Jugar sin Mirar
-- **Joysticks con Origen Flotante y Telemetría 2D**: El centro se posiciona dinámicamente con anillos concéntricos y brillo neón.
-- **D-Pad Iluminado de 8 Direcciones**: Cruceta dinámica que resalta cardinales y diagonales al deslizar.
-- **Gatillos con Indicador de Presión**: Fill bar analógica vertical y soporte digital instantáneo.
-- **Botones Táctiles 3D y Modo Inmersivo**: Acabado biselado con acento de color y `immersiveSticky` para evitar gestos de borde accidentales.
-- **Soporte Tablets y Safe Areas**: Ergonomía optimizada en iPads (4:3) y tablets Android (16:10), y blindaje contra notches y display cutouts asimétricos.
-- **Pad de Pruebas Offline**: Calibra y prueba la sensibilidad de tus controles sin necesidad de estar conectado.
-
-### 🖥️ Experiencia de Escritorio en Windows
-- **Interfaz Oscura Gaming**: Panel interactivo con vista en tiempo real de los 8 slots, badges temáticos Xbox (#107C41) y PS4 (#0070D1).
-- **Monitor de Entrada en Vivo y Botón Ping**: Indicador de stick 2D, barras de gatillos y botón "Vibrar / Ping" por slot para identificar físicamente qué mando tiene cada jugador.
-- **Modo Sillón (Couch Mode)**: Haz clic en el código QR del servidor para desplegar una ventana grande con el QR y PIN visible a distancia desde el sofá.
-- **Bandeja del Sistema (System Tray)**: Minimiza la aplicación a la barra de tareas para jugar sin distracciones.
-- **Instancia Única y Arranque**: Evita múltiples procesos y ofrece inicio automático con Windows.
+### 8-Player Virtual Gamepad Architecture
+- **Bank A — Slots 1–4:** Virtual **Xbox 360 / XInput** controllers (compatible with virtually every PC game).
+- **Bank B — Slots 5–8:** Virtual **DualShock 4** HID controllers (DirectInput / Raw Input / SDL) for games such as *Pummel Party* that support more than four local controllers.
+- **120 Hz hybrid LAN transport:**
+  - **TCP / WebSocket `26760`:** PIN pairing, session handshake, lobby state, 15-second resume leases, ping/RTT, and optional `rumble_v1` haptic feedback.
+  - **UDP `26761`:** Idempotent 60-byte little-endian binary state snapshots (`PULG` v1 magic) with modular `uint32` sequence deduplication and wrap handling.
+- **Fail-safe input neutralization:** automatic neutralization after **250 ms** without valid input and immediate neutralization on WebSocket drop, app suspend, leave, kick, pointer cancellation, or server shutdown.
+- **Desktop console host:** 2×4 visual slot rack with live ~30 FPS stick/trigger telemetry, per-slot vibration ping, **Couch Mode** QR overlay, system tray status icons, single-instance activation, optional start-at-login, and automatic migration from legacy `%LOCALAPPDATA%\Pulgapp\settings.json` to `%LOCALAPPDATA%\PadLink\settings.json`.
 
 ---
 
-## 🏗️ Arquitectura del Sistema
+## Architecture Overview
 
 ```mermaid
 sequenceDiagram
     autonumber
-    actor Player as Jugador (Android)
-    participant Phone as Pulgapp Mobile (Flutter)
-    participant Server as Pulgapp Server (WPF .NET 10)
-    participant ViGEm as ViGEmBus Driver
-    participant Game as Juego de PC (Pummel Party, etc.)
+    actor Player as Player (Android)
+    participant Phone as PadLink Mobile (Flutter)
+    participant Host as PadLink Host (.NET 10 WPF)
+    participant ViGEm as ViGEmBus v1.22.0
+    participant Game as PC Game
 
-    Player->>Phone: Escanea QR / Ingresa PIN
-    Phone->>Server: Handshake TCP (WebSocket 26760)
-    Server-->>Phone: Welcome (Slot Asignado 1-8 + Token UDP)
-    Server->>ViGEm: Conecta Mando Virtual (X360 / DS4)
-    ViGEm->>Game: Notifica Dispositivo Conectado
+    Phone-->>Host: Optional mDNS discovery (_padlink._tcp.local)
+    Player->>Phone: Scan QR (padlink://) or enter IPv4 + 6-digit PIN
+    Phone->>Host: WebSocket handshake (TCP 26760)
+    Host-->>Phone: Welcome (slot 1-8, session + UDP + resume tokens)
+    Host->>ViGEm: Connect virtual X360 (1-4) or DS4 (5-8)
 
-    loop Bucle de Entrada a 120 Hz
-        Player->>Phone: Toca pantalla (Sticks / Botones)
-        Phone->>Server: Snapshot Binario UDP (Puerto 26761)
-        Server->>ViGEm: Reporte Completo del Mando
-        ViGEm->>Game: Evento de Entrada Nativo
+    loop 120 Hz full-state snapshots
+        Player->>Phone: Touch input
+        Phone->>Host: 60-byte UDP snapshot (UDP 26761)
+        Host->>ViGEm: Atomic report submit (AutoSubmitReport = false)
+        ViGEm->>Game: Native controller input
     end
 
-    Note over Phone,Server: Si se pierde la conexión (>250ms), los botones se neutralizan automáticamente.
+    Host-->>Phone: Optional rumble_v1 feedback (WebSocket)
+    Note over Phone,Host: Missing input >250 ms or disconnect neutralizes immediately.
 ```
+
+### Repository Structure
+
+```text
+.
+├── .config/dotnet-tools.json   # Pinned WiX v5 CLI (5.0.2)
+├── .github/workflows/          # ci.yml (PR/push) and release.yml (tag packaging)
+├── assets/brand/               # Brand icon SVG & PNG preview
+├── docs/                       # Architecture, acceptance, compatibility & dev guides
+├── mobile/                     # Flutter Android-first client (app.padlink.controller)
+├── protocol/                   # Normative UDP v1 spec & golden 60-byte binary fixture
+├── tools/package-release.ps1   # Local Windows ZIP + MSI + Android APK packager
+└── windows/                    # .NET 10 solution (11 projects + WiX v5 installer)
+```
+
+> **Internal naming boundary:** To preserve build history and wire compatibility, `windows/Pulgapp.sln`, `.csproj` filenames, `Pulgapp.Server.*` C# namespaces, and the `PULG` UDP v1 magic bytes remain unchanged.
 
 ---
 
-## 🛠️ Para Desarrolladores (Compilación desde Código)
+## Verification Status & Open Hardware Gates
 
-### Prerrequisitos
-- **Windows**: [.NET 10 SDK](https://dotnet.microsoft.com/) y Visual Studio 2022 / VS Code.
-- **Mobile**: [Flutter SDK](https://flutter.dev/) (Canal stable) y Android SDK con Java 17.
-- **Driver**: [ViGEmBus 1.22.0](https://github.com/nefarius/ViGEmBus/releases/tag/v1.22.0) instalado localmente.
+| Gate | Scope | Status |
+| :--- | :--- | :--- |
+| **G0** | ViGEmBus + 4×X360 / 4×DS4 compatibility in *Pummel Party* & *It Takes Two* | **PASS** |
+| **G1** | End-to-end 1 Android phone → 1 X360 with timeout neutralization | **PASS** |
+| **G2** | 4 independent X360 clients + 15-second lease/reconnection | **PASS** |
+| **G4** | mDNS automatic discovery + manual IPv4 fallback | **PASS** |
+| **G5** | Safe areas, extreme cutouts, tablet layouts & multitouch safety | **PASS** |
+| **G3** | 2-hour 8-client load run + full physical 4×X360 / 4×DS4 matrix | **Pending manual verification** (30-min 8-client run passes) |
+| **G6** | Clean Windows 10/11 MSI install / upgrade / run / uninstall | **Pending manual verification** (MSI build & firewall table pass) |
 
-### Compilación y Tests en Windows
+All **194 automated tests** run driver-free across CI and local builds (88 Windows .NET tests + 106 Flutter tests).
+
+---
+
+## Building & Packaging from Source
+
+### Prerequisites
+- **Windows:** .NET 10 SDK (x64). ViGEmBus v1.22.0 is only needed for live virtual controllers, not for automated tests.
+- **Mobile:** Flutter SDK (stable), Android SDK, and Java 17.
+- **MSI Packaging:** WiX Toolset v5 CLI (`5.0.2`), pinned in `.config/dotnet-tools.json`.
+
+### Automated Tests
+
 ```powershell
-# Restaurar dependencias
-dotnet restore windows/Pulgapp.sln --force-evaluate
+# Windows (from repository root)
+dotnet restore windows/Pulgapp.sln --locked-mode
+dotnet build windows/Pulgapp.sln --configuration Release --no-restore -p:Platform=x64
+dotnet test windows/Pulgapp.sln --configuration Release --no-build -p:Platform=x64
 
-# Ejecutar las 65 pruebas automatizadas
-dotnet test windows/Pulgapp.sln --configuration Release -p:Platform=x64
-
-# Compilar servidor portable
-dotnet publish windows/src/Pulgapp.Server.App/Pulgapp.Server.App.csproj --configuration Release -r win-x64 --self-contained true -o build/windows-publish
-```
-
-### Compilación y Tests en Mobile (Flutter)
-```powershell
-cd mobile
-
-# Instalar dependencias
+# Mobile (from mobile/)
 flutter pub get
-
-# Ejecutar análisis estático y 66 pruebas automatizadas
+dart test test/protocol_test.dart
 flutter analyze --no-pub
 flutter test --no-pub
-
-# Compilar APK de Android
-flutter build apk --debug --no-pub
 ```
 
-### Script de Empaquetado Automático
-Para generar tanto el `.zip` de Windows como el `.apk` de Android en la carpeta `release/` con un solo comando:
+### Local Release Packaging
+
+Run from the repository root to produce `release/PadLink-Portable-win-x64.zip`, `release/PadLink-Setup-win-x64.msi`, and `release/PadLink-Android.apk`:
+
 ```powershell
-.\tools\package-release.ps1
+powershell -ExecutionPolicy Bypass -File tools/package-release.ps1
 ```
 
+Optional flags: `-Configuration Release`, `-SkipWindows`, `-SkipMsi`, `-SkipMobile`, `-DebugApk`.
+
+### Android Release Signing (Local & GitHub Actions)
+
+Release APK builds fail loudly if signing credentials are missing (zero debug-key fallback).
+
+- **Local builds:** Place a gitignored keystore at `mobile/android/keystore/padlink-release.jks` and create `mobile/android/key.properties`:
+  ```properties
+  storeFile=keystore/padlink-release.jks
+  storePassword=<your-store-password>
+  keyAlias=<your-key-alias>
+  keyPassword=<your-key-password>
+  ```
+- **GitHub Actions (`.github/workflows/release.yml`):** Add these repository secrets under **Settings → Secrets and variables → Actions**:
+  - `ANDROID_KEYSTORE_BASE64` — Base64-encoded contents of your `.jks` keystore file
+  - `ANDROID_KEYSTORE_PASSWORD` — Keystore password (exported as `PADLINK_KEYSTORE_PASSWORD`)
+  - `ANDROID_KEY_ALIAS` — Signing key alias (exported as `PADLINK_KEY_ALIAS`)
+  - `ANDROID_KEY_PASSWORD` — Signing key password (exported as `PADLINK_KEY_PASSWORD`)
+
+  Generate the Base64 value on Windows PowerShell:
+  ```powershell
+  [Convert]::ToBase64String([IO.File]::ReadAllBytes("mobile/android/keystore/padlink-release.jks")) | Set-Clipboard
+  ```
+
+Never commit `key.properties`, `.jks`, or `.keystore` files to Git.
+
 ---
 
-## 📄 Documentación Técnica
+## GitHub Actions Workflows
 
-Para profundizar en el diseño y los estándares del proyecto:
-- [protocol/protocol-v1.md](protocol/protocol-v1.md) — Especificación normativa del protocolo binario UDP y WebSocket.
-- [docs/architecture.md](docs/architecture.md) — Arquitectura modular y responsabilidades de capas.
-- [plan.md](plan.md) — Plan maestro de fases, tareas y evidencia de aceptación.
-- [MEMORY.md](MEMORY.md) — Decisiones arquitectónicas (ADR) y lecciones aprendidas.
+| Workflow | File | Triggers | Output |
+| :--- | :--- | :--- | :--- |
+| **CI** | `.github/workflows/ci.yml` | `push` / `pull_request` on `main` | Windows locked restore, Release x64 build & tests; Flutter protocol fixture test, analyze & full test suite. |
+| **Build & Release** | `.github/workflows/release.yml` | `push` tag `v*`, `workflow_dispatch` | Windows portable ZIP + WiX v5 MSI, release-signed Android APK (requires the 4 signing secrets above), and GitHub Release publication. |
 
 ---
 
-## ⚖️ Licencia
+## Documentation
 
-Distribuido bajo la Licencia MIT. Consulta `LICENSE` para más detalles.
+- [DESIGN.md](DESIGN.md) — PadLink *Hardware Industrial Táctil* design tokens and typography spec.
+- [protocol/protocol-v1.md](protocol/protocol-v1.md) — Normative UDP v1 binary and WebSocket control protocol.
+- [docs/architecture.md](docs/architecture.md) — Module boundaries and runtime architecture.
+- [docs/development.md](docs/development.md) — Local environment setup and observed toolchain versions.
+- [docs/compatibility-test.md](docs/compatibility-test.md) — *Pummel Party* and multi-controller compatibility procedure.
+- [docs/acceptance.md](docs/acceptance.md) — Release acceptance checklist.
+- [plan.md](plan.md) — Phased implementation plan, gates, and verification evidence.
+- [MEMORY.md](MEMORY.md) — Architecture decision records (ADRs) and project milestones.
+
+## License
+
+MIT License. See [LICENSE](LICENSE) for details.
